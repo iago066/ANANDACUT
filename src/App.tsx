@@ -12,6 +12,7 @@ import { Linear1DPanel } from './components/Linear1DPanel';
 import { LabelsPanel } from './components/LabelsPanel';
 import { ExportPanel } from './components/ExportPanel';
 import { SettingsPanel } from './components/SettingsPanel';
+import { AiVisionPanel } from './components/AiVisionPanel';
 import {
   exportProjectCutxWorkbook,
   importCutxProject,
@@ -31,10 +32,12 @@ import {
   FilePlus2,
   Menu,
   X,
+  Sparkles,
 } from 'lucide-react';
 
 type TabKey =
   | 'parts'
+  | 'ai'
   | 'remnants'
   | 'results'
   | 'editor'
@@ -231,6 +234,12 @@ export default function App() {
       badge: String(activeMaterial.parts.length),
     },
     {
+      key: 'ai',
+      label: t('tabAiVision'),
+      icon: <Sparkles className="w-4 h-4 text-amber-400" />,
+      badge: 'IA',
+    },
+    {
       key: 'remnants',
       label: t('tabRemnants'),
       icon: <Recycle className="w-4 h-4" />,
@@ -368,6 +377,45 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'ai' && (
+          <AiVisionPanel
+            activeMaterial={activeMaterial}
+            unit={order.units}
+            onApplyMaterials={(mats, results, mode, furnitureTitle) => {
+              setOrder((prev) => {
+                const nextMaterials =
+                  mode === 'replace' ? mats : [...prev.materials, ...mats];
+                const nextIdx =
+                  mode === 'replace' ? 0 : prev.materials.length;
+                return {
+                  ...prev,
+                  info: {
+                    ...prev.info,
+                    info: furnitureTitle
+                      ? prev.info.info
+                        ? `${prev.info.info} • ${furnitureTitle}`
+                        : furnitureTitle
+                      : prev.info.info,
+                  },
+                  materials: nextMaterials,
+                  activeMaterialIndex: nextIdx,
+                };
+              });
+              setResultsByMat((prev) =>
+                mode === 'replace' ? results : { ...prev, ...results }
+              );
+              setActiveTab('results');
+              const totalChapas = Object.values(results).reduce(
+                (a, r) => a + r.stats.sheetsCount,
+                0
+              );
+              notify(
+                `IA aplicada: ${mats.length} material(is) • ${totalChapas} chapa(s) calculada(s)!`
+              );
+            }}
+          />
+        )}
+
         {activeTab === 'remnants' && (
           <RemnantsPanel
             material={activeMaterial}
@@ -463,9 +511,9 @@ export default function App() {
           {(
             [
               { key: 'parts' as const, label: 'Peças', icon: <LayoutGrid className="w-5 h-5" /> },
+              { key: 'ai' as const, label: 'IA Foto', icon: <Sparkles className="w-5 h-5" /> },
               { key: 'results' as const, label: 'Plano', icon: <Scissors className="w-5 h-5" /> },
               { key: 'cutting' as const, label: 'Corte', icon: <CheckSquare className="w-5 h-5" /> },
-              { key: 'linear' as const, label: '1D', icon: <Ruler className="w-5 h-5" /> },
             ]
           ).map((item) => {
             const active = activeTab === item.key && !mobileMenuOpen;
@@ -491,7 +539,7 @@ export default function App() {
             onClick={() => setMobileMenuOpen((v) => !v)}
             className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[11px] font-medium ${
               mobileMenuOpen ||
-              ['remnants', 'editor', 'labels', 'export', 'settings'].includes(activeTab)
+              ['remnants', 'linear', 'editor', 'labels', 'export', 'settings'].includes(activeTab)
                 ? 'text-amber-400 font-semibold'
                 : 'text-slate-400'
             }`}
@@ -529,6 +577,7 @@ export default function App() {
               {(
                 [
                   { key: 'remnants' as const, label: t('tabRemnants'), icon: <Recycle className="w-4 h-4 text-emerald-400" /> },
+                  { key: 'linear' as const, label: t('tabLinear'), icon: <Ruler className="w-4 h-4 text-violet-400" /> },
                   { key: 'editor' as const, label: t('tabEditor'), icon: <Move className="w-4 h-4 text-sky-400" /> },
                   { key: 'labels' as const, label: t('tabLabels'), icon: <Tag className="w-4 h-4 text-amber-400" /> },
                   { key: 'export' as const, label: t('tabExport'), icon: <Download className="w-4 h-4 text-rose-400" /> },
