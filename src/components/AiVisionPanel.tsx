@@ -52,8 +52,12 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
 
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [materialName, setMaterialName] = useState(activeMaterial.name || 'MDF Branco TX');
   const [thickness, setThickness] = useState(activeMaterial.thickness || 18);
+  const [backMaterialName, setBackMaterialName] = useState('HDF Fundo');
   const [backThickness, setBackThickness] = useState(6);
+  const [sheetLength, setSheetLength] = useState(activeMaterial.sheetLength || 2750);
+  const [sheetWidth, setSheetWidth] = useState(activeMaterial.sheetWidth || 1850);
   const [knownW, setKnownW] = useState('');
   const [knownH, setKnownH] = useState('');
   const [knownD, setKnownD] = useState('');
@@ -108,8 +112,10 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
       }
       const res = await analyzeFurnitureImage({
         file,
-        sheetLength: activeMaterial.sheetLength,
-        sheetWidth: activeMaterial.sheetWidth,
+        materialName: materialName.trim() || 'MDF',
+        backMaterialName: backMaterialName.trim() || 'HDF Fundo',
+        sheetLength,
+        sheetWidth,
         thickness,
         backThickness,
         knownWidthMm: knownW ? parseFloat(knownW) : null,
@@ -122,8 +128,8 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
       setEditableMaterials(
         aiProposalToMaterials(
           res,
-          activeMaterial.sheetLength,
-          activeMaterial.sheetWidth,
+          sheetLength,
+          sheetWidth,
           activeMaterial.blade
         )
       );
@@ -157,6 +163,15 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
       ),
     [editableMaterials]
   );
+
+  const updateProposedMaterial = (
+    matId: string,
+    patch: Partial<Pick<Material2D, 'name' | 'thickness' | 'sheetLength' | 'sheetWidth'>>
+  ) => {
+    setEditableMaterials((prev) =>
+      prev.map((m) => (m.id === matId ? { ...m, ...patch } : m))
+    );
+  };
 
   const updateProposedPart = (
     matId: string,
@@ -341,30 +356,119 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
               </div>
             </div>
 
+            {/* Editable Main Material & Thickness */}
+            <div className="grid grid-cols-12 gap-2 text-xs">
+              <div className="col-span-8">
+                <label className="block text-[10px] text-slate-400 mb-1">
+                  Material Principal (editável)
+                </label>
+                <input
+                  type="text"
+                  list="ai-main-materials"
+                  value={materialName}
+                  onChange={(e) => setMaterialName(e.target.value)}
+                  placeholder="Ex: MDF Branco, MDP Freijó, Compensado..."
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white focus:border-amber-500 outline-none"
+                />
+                <datalist id="ai-main-materials">
+                  <option value="MDF Branco TX" />
+                  <option value="MDF Amadeirado" />
+                  <option value="MDF Cru" />
+                  <option value="MDF Ultra (Naval)" />
+                  <option value="MDP" />
+                  <option value="Compensado Naval" />
+                  <option value="OSB" />
+                  <option value="Acrílico / Vidro" />
+                </datalist>
+              </div>
+              <div className="col-span-4">
+                <label className="block text-[10px] text-slate-400 mb-1">Espess. (mm)</label>
+                <input
+                  type="number"
+                  list="ai-main-thick"
+                  min={1}
+                  step="0.5"
+                  value={thickness}
+                  onChange={(e) => setThickness(Math.max(1, parseFloat(e.target.value) || 0))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 font-mono text-white focus:border-amber-500 outline-none"
+                />
+                <datalist id="ai-main-thick">
+                  {[6, 9, 12, 15, 16, 18, 20, 22, 25, 30, 36].map((v) => (
+                    <option key={v} value={v} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+
+            {/* Editable Back Material & Thickness */}
+            <div className="grid grid-cols-12 gap-2 text-xs">
+              <div className="col-span-8">
+                <label className="block text-[10px] text-slate-400 mb-1">
+                  Material de Fundo (0 mm = sem fundo)
+                </label>
+                <input
+                  type="text"
+                  list="ai-back-materials"
+                  value={backMaterialName}
+                  onChange={(e) => setBackMaterialName(e.target.value)}
+                  placeholder="Ex: HDF Branco, MDF Cru..."
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white focus:border-amber-500 outline-none"
+                />
+                <datalist id="ai-back-materials">
+                  <option value="HDF Branco" />
+                  <option value="HDF Cru" />
+                  <option value="MDF Fundo" />
+                  <option value="Compensado" />
+                </datalist>
+              </div>
+              <div className="col-span-4">
+                <label className="block text-[10px] text-slate-400 mb-1">Fundo (mm)</label>
+                <input
+                  type="number"
+                  list="ai-back-thick"
+                  min={0}
+                  step="0.5"
+                  value={backThickness}
+                  onChange={(e) => setBackThickness(Math.max(0, parseFloat(e.target.value) || 0))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 font-mono text-white focus:border-amber-500 outline-none"
+                />
+                <datalist id="ai-back-thick">
+                  {[0, 3, 4, 6, 9, 12, 15, 18].map((v) => (
+                    <option key={v} value={v} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+
+            {/* Editable Sheet Dimensions */}
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
-                <label className="block text-[10px] text-slate-400 mb-1">MDF Principal (mm)</label>
-                <select
-                  value={thickness}
-                  onChange={(e) => setThickness(Number(e.target.value))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white"
-                >
-                  <option value={15}>15 mm</option>
-                  <option value={18}>18 mm (Padrão)</option>
-                  <option value={25}>25 mm</option>
-                </select>
+                <label className="block text-[10px] text-slate-400 mb-1">
+                  Comp. da Chapa (mm)
+                </label>
+                <input
+                  type="number"
+                  min={100}
+                  value={sheetLength}
+                  onChange={(e) =>
+                    setSheetLength(Math.max(100, parseFloat(e.target.value) || 2750))
+                  }
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 font-mono text-white focus:border-amber-500 outline-none"
+                />
               </div>
               <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Fundo (HDF/MDF)</label>
-                <select
-                  value={backThickness}
-                  onChange={(e) => setBackThickness(Number(e.target.value))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white"
-                >
-                  <option value={6}>6 mm (Padrão)</option>
-                  <option value={3}>3 mm</option>
-                  <option value={0}>Sem fundo</option>
-                </select>
+                <label className="block text-[10px] text-slate-400 mb-1">
+                  Larg. da Chapa (mm)
+                </label>
+                <input
+                  type="number"
+                  min={100}
+                  value={sheetWidth}
+                  onChange={(e) =>
+                    setSheetWidth(Math.max(100, parseFloat(e.target.value) || 1850))
+                  }
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 font-mono text-white focus:border-amber-500 outline-none"
+                />
               </div>
             </div>
 
@@ -549,11 +653,57 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
                   className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden"
                 >
                   <div className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-amber-400" />
-                      <span className="text-sm font-bold text-white">
-                        {mat.name} ({mat.thickness}mm)
-                      </span>
+                    <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
+                      <Layers className="w-4 h-4 text-amber-400 shrink-0" />
+                      <input
+                        type="text"
+                        value={mat.name}
+                        onChange={(e) =>
+                          updateProposedMaterial(mat.id, { name: e.target.value })
+                        }
+                        className="bg-slate-900 border border-slate-800 focus:border-amber-500 rounded px-2 py-1 text-xs font-bold text-white outline-none min-w-[140px]"
+                      />
+                      <label className="flex items-center gap-1 text-[11px] text-slate-400 font-mono">
+                        <input
+                          type="number"
+                          min={1}
+                          step="0.5"
+                          value={mat.thickness}
+                          onChange={(e) =>
+                            updateProposedMaterial(mat.id, {
+                              thickness: Math.max(1, parseFloat(e.target.value) || 1),
+                            })
+                          }
+                          className="w-12 bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-white text-right"
+                        />
+                        mm
+                      </label>
+                      <label className="flex items-center gap-1 text-[11px] text-slate-400 font-mono">
+                        Chapa:
+                        <input
+                          type="number"
+                          min={100}
+                          value={mat.sheetLength}
+                          onChange={(e) =>
+                            updateProposedMaterial(mat.id, {
+                              sheetLength: Math.max(100, parseFloat(e.target.value) || 2750),
+                            })
+                          }
+                          className="w-16 bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-white text-right"
+                        />
+                        ×
+                        <input
+                          type="number"
+                          min={100}
+                          value={mat.sheetWidth}
+                          onChange={(e) =>
+                            updateProposedMaterial(mat.id, {
+                              sheetWidth: Math.max(100, parseFloat(e.target.value) || 1850),
+                            })
+                          }
+                          className="w-16 bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-white text-right"
+                        />
+                      </label>
                     </div>
                     {st && (
                       <div className="flex flex-wrap items-center gap-3 text-xs font-mono">

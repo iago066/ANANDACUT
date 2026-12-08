@@ -32,6 +32,8 @@ export interface AiFurnitureAnalysis {
 
 export interface AnalyzeImageParams {
   file: File;
+  materialName: string;
+  backMaterialName: string;
   sheetLength: number;
   sheetWidth: number;
   thickness: number;
@@ -182,6 +184,8 @@ export async function analyzeFurnitureImage(
     body: JSON.stringify({
       imageBase64: base64,
       mimeType,
+      materialName: params.materialName,
+      backMaterialName: params.backMaterialName,
       sheetLength: params.sheetLength,
       sheetWidth: params.sheetWidth,
       thickness: params.thickness,

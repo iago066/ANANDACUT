@@ -9,6 +9,8 @@ interface Env {
 interface AnalyzeRequestBody {
   imageBase64: string;
   mimeType: string;
+  materialName?: string;
+  backMaterialName?: string;
   sheetLength?: number;
   sheetWidth?: number;
   thickness?: number;
@@ -263,6 +265,8 @@ export default {
       const sheetW = body.sheetWidth || 1850;
       const thick = body.thickness || 18;
       const backThick = body.backThickness ?? 6;
+      const matName = (body.materialName || `MDF ${thick}mm`).trim();
+      const backMatName = (body.backMaterialName || `HDF Fundo ${backThick}mm`).trim();
 
       const dimsHints: string[] = [];
       if (body.knownWidthMm) dimsHints.push(`Largura externa informada: ${body.knownWidthMm} mm`);
@@ -272,9 +276,9 @@ export default {
       const userPrompt = [
         `Analise esta imagem e gere a lista completa de peças de corte em mm.`,
         `Chapa disponível: ${sheetL} x ${sheetW} mm.`,
-        `Espessura do MDF principal: ${thick} mm.`,
+        `Material principal: "${matName}" com espessura de ${thick} mm.`,
         backThick > 0
-          ? `Espessura do fundo (HDF/MDF fino): ${backThick} mm (se o móvel possuir fundo).`
+          ? `Material de fundo: "${backMatName}" com espessura de ${backThick} mm (se o móvel possuir fundo).`
           : `Não incluir chapa de fundo separada.`,
         dimsHints.length > 0 ? dimsHints.join(' | ') : 'Nenhuma medida externa adicional foi informada pelo usuário.',
         body.notes ? `Observações do usuário: ${body.notes}` : '',
