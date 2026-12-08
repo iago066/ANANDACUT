@@ -136,6 +136,88 @@ async function callGemini(
   return { ok: true, status: 200, text };
 }
 
+async function discoverBestFlashModel(apiKey: string): Promise<string[]> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+    };
+    const candidates = (data.models || [])
+      .filter((m) => {
+        const name = (m.name || '').toLowerCase();
+        const methods = m.supportedGenerationMethods || [];
+        return (
+          methods.includes('generateContent') &&
+          name.includes('gemini') &&
+          name.includes('flash') &&
+          !name.includes('tts') &&
+          !name.includes('audio') &&
+          !name.includes('image') &&
+          !name.includes('embedding') &&
+          !name.includes('live') &&
+          !name.includes('2.0') &&
+          !name.includes('1.5')
+        );
+      })
+      .map((m) => (m.name || '').replace(/^models\//, ''))
+      .sort()
+      .reverse();
+    return candidates;
+  } catch {
+    return [];
+  }
+}
+
+async function callGeminiWithFallback(
+  apiKey: string,
+  userText: string,
+  mimeType: string,
+  imageBase64: string
+): Promise<{ ok: boolean; status: number; text?: string; modelUsed?: string; error?: string }> {
+  const staticModels = [
+    'gemini-3.0-flash',
+    'gemini-3-flash-preview',
+    'gemini-2.5-flash',
+    'gemini-flash-latest',
+  ];
+  const tried = new Set<string>();
+  let lastError = 'Nenhum modelo Gemini disponível respondeu.';
+  let lastStatus = 502;
+
+  const tryList = async (models: string[]) => {
+    for (const model of models) {
+      if (tried.has(model)) continue;
+      tried.add(model);
+      const res = await callGemini(apiKey, model, userText, mimeType, imageBase64);
+      if (res.ok && res.text) {
+        return { ...res, modelUsed: model };
+      }
+      lastError = res.error || lastError;
+      lastStatus = res.status;
+      // Stop immediately on auth / quota / invalid key errors (no point retrying models)
+      if (res.status === 401 || res.status === 403 || res.status === 429) {
+        return { ok: false, status: res.status, error: lastError };
+      }
+    }
+    return null;
+  };
+
+  const firstAttempt = await tryList(staticModels);
+  if (firstAttempt) return firstAttempt;
+
+  // Auto-discover latest active Flash models directly from Google's /v1beta/models endpoint
+  const discovered = await discoverBestFlashModel(apiKey);
+  if (discovered.length > 0) {
+    const secondAttempt = await tryList(discovered.slice(0, 3));
+    if (secondAttempt) return secondAttempt;
+  }
+
+  return { ok: false, status: lastStatus, error: lastError };
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -201,23 +283,13 @@ export default {
         .filter(Boolean)
         .join('\n');
 
-      // Try Gemini 2.5 Flash first, fallback to Gemini 2.0 Flash if unavailable
-      let result = await callGemini(
+      // Call newest available Gemini Flash model with automatic model discovery fallback
+      const result = await callGeminiWithFallback(
         apiKey,
-        'gemini-2.5-flash',
         userPrompt,
         body.mimeType,
         body.imageBase64
       );
-      if (!result.ok && (result.status === 404 || result.status === 400)) {
-        result = await callGemini(
-          apiKey,
-          'gemini-2.0-flash',
-          userPrompt,
-          body.mimeType,
-          body.imageBase64
-        );
-      }
 
       if (!result.ok || !result.text) {
         return jsonResponse({ error: result.error || 'Falha ao consultar a IA.' }, 502);
@@ -230,7 +302,7 @@ export default {
           .replace(/```\s*$/i, '')
           .trim();
         const parsed = JSON.parse(cleaned);
-        return jsonResponse({ ok: true, analysis: parsed });
+        return jsonResponse({ ok: true, model: result.modelUsed, analysis: parsed });
       } catch {
         return jsonResponse(
           { error: 'Não foi possível interpretar o JSON retornado pela IA.', raw: result.text },

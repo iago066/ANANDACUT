@@ -229,7 +229,7 @@ async function callGeminiDirectFromBrowser(
 Chapa: ${params.sheetLength}x${params.sheetWidth}mm, MDF principal ${params.thickness}mm, fundo ${params.backThickness}mm.
 ${params.knownWidthMm ? `Largura: ${params.knownWidthMm}mm.` : ''} ${params.knownHeightMm ? `Altura: ${params.knownHeightMm}mm.` : ''} ${params.knownDepthMm ? `Profundidade: ${params.knownDepthMm}mm.` : ''} ${params.notes || ''}`;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
