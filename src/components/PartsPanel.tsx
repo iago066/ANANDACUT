@@ -5,6 +5,7 @@ import type {
   Material2D,
   Part2D,
   PartSides,
+  PricingCatalog,
   StartCorner,
   StripesSorting,
 } from '../types/models';
@@ -34,6 +35,7 @@ import {
 interface PartsPanelProps {
   materials: Material2D[];
   activeMaterialIndex: number;
+  catalog: PricingCatalog;
   unit: DimensionUnit;
   numberOfSets: number;
   onSelectMaterial: (idx: number) => void;
@@ -48,6 +50,7 @@ interface PartsPanelProps {
 export const PartsPanel: React.FC<PartsPanelProps> = ({
   materials,
   activeMaterialIndex,
+  catalog,
   unit,
   numberOfSets,
   onSelectMaterial,
@@ -212,16 +215,16 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
       {/* LEFT SIDEBAR: Sheet & Cutting Parameters */}
       <div className="xl:col-span-4 space-y-4">
         {/* Material Tabs */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <Layers className="w-4 h-4 text-amber-400" />
+            <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+              <Layers className="w-4 h-4 text-amber-600" />
               Materiais do Pedido
             </h2>
             <button
               type="button"
               onClick={onAddMaterial}
-              className="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 font-medium inline-flex items-center gap-1"
+              className="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-amber-600 font-medium inline-flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" /> Novo
             </button>
@@ -232,8 +235,8 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                 key={mItem.id}
                 className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs border transition ${
                   idx === activeMaterialIndex
-                    ? 'bg-amber-500/15 border-amber-500/50 text-amber-300 font-semibold'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                    ? 'bg-amber-500/15 border-amber-500/50 text-amber-700 font-semibold'
+                    : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-800'
                 }`}
               >
                 <button type="button" onClick={() => onSelectMaterial(idx)}>
@@ -243,7 +246,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => onDeleteMaterial(idx)}
-                    className="ml-1 text-slate-500 hover:text-rose-400"
+                    className="ml-1 text-slate-500 hover:text-rose-600"
                     title="Remover material"
                   >
                     <X className="w-3 h-3" />
@@ -255,16 +258,37 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
 
           <div className="grid grid-cols-3 gap-2 pt-1">
             <div className="col-span-2">
-              <label className="block text-[11px] text-slate-400 mb-1">Nome do Material</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Nome do Material</label>
               <input
                 type="text"
+                list="parts-catalog-mdf"
                 value={mat.name}
-                onChange={(e) => onUpdateMaterial({ ...mat, name: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-amber-500 outline-none"
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const match = catalog.mdf.find((c) => c.name === val);
+                  onUpdateMaterial(
+                    match
+                      ? {
+                          ...mat,
+                          name: match.name,
+                          thickness: match.thickness,
+                          sheetLength: match.sheetLength,
+                          sheetWidth: match.sheetWidth,
+                          pricePerSheet: match.pricePerSheet,
+                        }
+                      : { ...mat, name: val }
+                  );
+                }}
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:border-amber-500 outline-none"
               />
+              <datalist id="parts-catalog-mdf">
+                {catalog.mdf.map((c) => (
+                  <option key={c.id} value={c.name} />
+                ))}
+              </datalist>
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Espess. (mm)</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Espess. (mm)</label>
               <input
                 type="number"
                 step="0.5"
@@ -272,23 +296,62 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                 onChange={(e) =>
                   onUpdateMaterial({ ...mat, thickness: parseFloat(e.target.value) || 0 })
                 }
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-amber-500 outline-none"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:border-amber-500 outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label className="block text-[11px] text-slate-500 mb-1">Ambiente</label>
+              <input
+                type="text"
+                value={mat.roomName || ''}
+                placeholder="Ex: Cozinha"
+                onChange={(e) => onUpdateMaterial({ ...mat, roomName: e.target.value })}
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs text-slate-900 focus:border-amber-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-slate-500 mb-1">Móvel</label>
+              <input
+                type="text"
+                value={mat.furnitureName || ''}
+                placeholder="Ex: Armário"
+                onChange={(e) => onUpdateMaterial({ ...mat, furnitureName: e.target.value })}
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs text-slate-900 focus:border-amber-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-slate-500 mb-1">Chapa (R$)</label>
+              <input
+                type="number"
+                step="1"
+                value={mat.pricePerSheet ?? ''}
+                placeholder="Catálogo"
+                onChange={(e) =>
+                  onUpdateMaterial({
+                    ...mat,
+                    pricePerSheet: e.target.value ? parseFloat(e.target.value) : undefined,
+                  })
+                }
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-mono text-slate-900 focus:border-amber-500 outline-none"
               />
             </div>
           </div>
         </div>
 
         {/* Sheet Size & Margins (collapsible on mobile for faster part entry) */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 sm:p-4 space-y-3">
+        <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setMobileParamsOpen((o) => !o)}
-              className="flex items-center gap-2 text-sm font-semibold text-white xl:cursor-default"
+              className="flex items-center gap-2 text-sm font-semibold text-slate-900 xl:cursor-default"
             >
-              <SlidersHorizontal className="w-4 h-4 text-amber-400" />
+              <SlidersHorizontal className="w-4 h-4 text-amber-600" />
               <span>Parâmetros da Chapa & Corte</span>
-              <span className="xl:hidden text-slate-400">
+              <span className="xl:hidden text-slate-500">
                 {mobileParamsOpen ? (
                   <ChevronUp className="w-4 h-4" />
                 ) : (
@@ -296,7 +359,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                 )}
               </span>
             </button>
-            <span className="text-[11px] text-slate-400 font-mono shrink-0">
+            <span className="text-[11px] text-slate-500 font-mono shrink-0">
               {formatDim(mat.sheetLength, unit)}×{formatDim(mat.sheetWidth, unit)} {uLabel}
             </span>
           </div>
@@ -304,7 +367,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
           <div className={`${mobileParamsOpen ? 'block' : 'hidden xl:block'} space-y-3`}>
 
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Predefinição de Chapa</label>
+            <label className="block text-[11px] text-slate-500 mb-1">Predefinição de Chapa</label>
             <select
               value=""
               onChange={(e) => {
@@ -317,7 +380,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                   });
                 }
               }}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:border-amber-500 outline-none"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:border-amber-500 outline-none"
             >
               <option value="">Selecionar chapa padrão...</option>
               {SHEET_PRESETS.map((pr, idx) => (
@@ -330,7 +393,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
+              <label className="block text-[11px] text-slate-500 mb-1">
                 Comprimento Chapa ({uLabel})
               </label>
               <input
@@ -343,11 +406,11 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                     sheetLength: parseDimensionToMm(e.target.value, unit),
                   })
                 }
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-sm font-mono text-white focus:border-amber-500 outline-none"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm font-mono text-slate-900 focus:border-amber-500 outline-none"
               />
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
+              <label className="block text-[11px] text-slate-500 mb-1">
                 Largura Chapa ({uLabel})
               </label>
               <input
@@ -360,14 +423,14 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                     sheetWidth: parseDimensionToMm(e.target.value, unit),
                   })
                 }
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-sm font-mono text-white focus:border-amber-500 outline-none"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm font-mono text-slate-900 focus:border-amber-500 outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
+              <label className="block text-[11px] text-slate-500 mb-1">
                 Serra / Kerf ({uLabel})
               </label>
               <input
@@ -380,26 +443,26 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                     blade: Math.max(0, parseDimensionToMm(e.target.value, unit)),
                   })
                 }
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-sm font-mono text-white focus:border-amber-500 outline-none"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm font-mono text-slate-900 focus:border-amber-500 outline-none"
               />
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Conjuntos (×N)</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Conjuntos (×N)</label>
               <input
                 type="number"
                 min={1}
                 value={numberOfSets}
                 onChange={(e) => onUpdateSets(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-sm font-mono text-white focus:border-amber-500 outline-none"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm font-mono text-slate-900 focus:border-amber-500 outline-none"
               />
             </div>
           </div>
 
           {/* Trim Margins */}
-          <div className="pt-1 border-t border-slate-800 space-y-2">
+          <div className="pt-1 border-t border-slate-200 space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs text-slate-300 font-medium">Refilo / Margens ({uLabel})</label>
-              <label className="flex items-center gap-1.5 text-[11px] text-slate-400 cursor-pointer">
+              <label className="text-xs text-slate-700 font-medium">Refilo / Margens ({uLabel})</label>
+              <label className="flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={mat.margins.allTheSame}
@@ -426,7 +489,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                     margins: { ...mat.margins, margin: v, l1: v, l2: v, w1: v, w2: v },
                   });
                 }}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white focus:border-amber-500 outline-none"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-amber-500 outline-none"
               />
             ) : (
               <div className="grid grid-cols-4 gap-1.5">
@@ -446,7 +509,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                           },
                         })
                       }
-                      className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs font-mono text-white"
+                      className="w-full bg-slate-50 border border-slate-200 rounded px-2 py-1 text-xs font-mono text-slate-900"
                     />
                   </div>
                 ))}
@@ -455,15 +518,15 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
           </div>
 
           {/* Algorithm, Stripes Sorting, Start Corner */}
-          <div className="pt-1 border-t border-slate-800 space-y-2.5">
+          <div className="pt-1 border-t border-slate-200 space-y-2.5">
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Algoritmo de Otimização</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Algoritmo de Otimização</label>
               <select
                 value={mat.algorithm}
                 onChange={(e) =>
                   onUpdateMaterial({ ...mat, algorithm: e.target.value as CutAlgorithm })
                 }
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-amber-500 outline-none"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:border-amber-500 outline-none"
               >
                 <option value="OPTIMAL">Ótimo (Automático — Melhor Aproveitamento)</option>
                 <option value="LENGTH">Por Comprimento (Faixas Horizontais)</option>
@@ -475,7 +538,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">Ordenação de Faixas</label>
+                <label className="block text-[11px] text-slate-500 mb-1">Ordenação de Faixas</label>
                 <select
                   value={mat.stripesSorting}
                   onChange={(e) =>
@@ -484,7 +547,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                       stripesSorting: e.target.value as StripesSorting,
                     })
                   }
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-white"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-900"
                 >
                   <option value="BIG_TO_SMALL">Maior → Menor</option>
                   <option value="SMALL_TO_BIG">Menor → Maior</option>
@@ -493,13 +556,13 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">Canto Inicial</label>
+                <label className="block text-[11px] text-slate-500 mb-1">Canto Inicial</label>
                 <select
                   value={mat.startCorner}
                   onChange={(e) =>
                     onUpdateMaterial({ ...mat, startCorner: e.target.value as StartCorner })
                   }
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-white"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-900"
                 >
                   <option value="LEFT_TOP">Superior Esquerdo</option>
                   <option value="LEFT_BOTTOM">Inferior Esquerdo</option>
@@ -509,7 +572,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
+            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
               <input
                 type="checkbox"
                 checked={mat.snipsCutFirst}
@@ -525,7 +588,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
           <button
             type="button"
             onClick={onOptimize}
-            className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition cursor-pointer"
+            className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition cursor-pointer"
           >
             <Scissors className="w-4 h-4" />
             Otimizar Plano de Corte
@@ -539,15 +602,15 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
         {/* Quick Add Form */}
         <form
           onSubmit={handleAddPart}
-          className="bg-slate-900 border border-slate-800 rounded-xl p-4"
+          className="bg-white border border-slate-200 rounded-xl p-4"
         >
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-white">
+            <h2 className="text-sm font-semibold text-slate-900">
               Lista de Peças ({mat.parts.length} itens •{' '}
               {mat.parts.reduce((a, p) => a + p.qty * numberOfSets, 0)} peças totais)
             </h2>
-            <label className="cursor-pointer text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 inline-flex items-center gap-1.5 border border-slate-700">
-              <Upload className="w-3.5 h-3.5 text-amber-400" />
+            <label className="cursor-pointer text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 inline-flex items-center gap-1.5 border border-slate-300">
+              <Upload className="w-3.5 h-3.5 text-amber-600" />
               Importar XLSX / CSV
               <input
                 type="file"
@@ -560,54 +623,54 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
 
           <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
             <div className="sm:col-span-2">
-              <label className="block text-[11px] text-slate-400 mb-1">Comp. ({uLabel})</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Comp. ({uLabel})</label>
               <input
                 type="text"
                 value={newL}
                 onChange={(e) => setNewL(e.target.value)}
                 placeholder="800"
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-mono text-white focus:border-amber-500 outline-none"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-mono text-slate-900 focus:border-amber-500 outline-none"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-[11px] text-slate-400 mb-1">Larg. ({uLabel})</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Larg. ({uLabel})</label>
               <input
                 type="text"
                 value={newW}
                 onChange={(e) => setNewW(e.target.value)}
                 placeholder="500"
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-mono text-white focus:border-amber-500 outline-none"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-mono text-slate-900 focus:border-amber-500 outline-none"
               />
             </div>
             <div className="sm:col-span-1">
-              <label className="block text-[11px] text-slate-400 mb-1">Qtd</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Qtd</label>
               <input
                 type="number"
                 min={1}
                 value={newQty}
                 onChange={(e) => setNewQty(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-sm font-mono text-white focus:border-amber-500 outline-none"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-sm font-mono text-slate-900 focus:border-amber-500 outline-none"
               />
             </div>
             <div className="col-span-2 sm:col-span-4">
-              <label className="block text-[11px] text-slate-400 mb-1">Descrição</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Descrição</label>
               <input
                 type="text"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Ex: Lateral, Porta, Prateleira..."
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:border-amber-500 outline-none"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-sm text-slate-900 focus:border-amber-500 outline-none"
               />
             </div>
             <div className="sm:col-span-1 flex flex-col items-center">
-              <label className="block text-[11px] text-slate-400 mb-1">Girar</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Girar</label>
               <button
                 type="button"
                 onClick={() => setNewRot((r) => !r)}
                 className={`w-full py-2 rounded-lg border flex items-center justify-center ${
                   newRot
-                    ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400'
-                    : 'bg-slate-950 border-slate-700 text-slate-500'
+                    ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-600'
+                    : 'bg-slate-50 border-slate-300 text-slate-500'
                 }`}
                 title={newRot ? 'Rotação livre (sem veio)' : 'Rotação travada (respeita veio)'}
               >
@@ -617,7 +680,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
             <div className="col-span-2 sm:col-span-2">
               <button
                 type="submit"
-                className="w-full py-2 rounded-lg bg-slate-100 hover:bg-white text-slate-950 font-semibold text-sm flex items-center justify-center gap-1 cursor-pointer"
+                className="w-full py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Plus className="w-4 h-4" /> Adicionar
               </button>
@@ -626,9 +689,9 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
         </form>
 
         {/* Parts Data Table (Desktop) + Touch Cards (Mobile) */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           {/* Mobile Touch Cards */}
-          <div className="md:hidden divide-y divide-slate-800/80">
+          <div className="md:hidden divide-y divide-slate-200">
             {mat.parts.map((p) => {
               const cs = getPartCutSize(p, mat.edgingTypes);
               const cutDiffers =
@@ -642,12 +705,12 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                         className="w-3 h-3 rounded-full shrink-0"
                         style={{ backgroundColor: p.color }}
                       />
-                      <span className="font-mono text-xs text-slate-400">#{p.id}</span>
+                      <span className="font-mono text-xs text-slate-500">#{p.id}</span>
                       <input
                         type="text"
                         value={p.name}
                         onChange={(e) => updatePart(p.id, { name: e.target.value })}
-                        className="min-w-0 flex-1 bg-transparent border-b border-transparent focus:border-amber-500 text-sm font-semibold text-white outline-none"
+                        className="min-w-0 flex-1 bg-transparent border-b border-transparent focus:border-amber-500 text-sm font-semibold text-slate-900 outline-none"
                       />
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
@@ -656,8 +719,8 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                         onClick={() => updatePart(p.id, { allowRotate: !p.allowRotate })}
                         className={`p-2 rounded-lg border ${
                           p.allowRotate
-                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
-                            : 'border-amber-500/40 bg-amber-500/10 text-amber-400'
+                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600'
+                            : 'border-amber-500/40 bg-amber-500/10 text-amber-600'
                         }`}
                         title={p.allowRotate ? 'Girar livre' : 'Veio travado'}
                       >
@@ -666,7 +729,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => duplicatePart(p)}
-                        className="p-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-300"
+                        className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-700"
                         title="Duplicar"
                       >
                         <Copy className="w-4 h-4" />
@@ -674,7 +737,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => deletePart(p.id)}
-                        className="p-2 rounded-lg bg-slate-950 border border-slate-800 text-rose-400"
+                        className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-rose-600"
                         title="Excluir"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -684,7 +747,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
 
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="block text-[10px] text-slate-400 mb-0.5">Comp. ({uLabel})</label>
+                      <label className="block text-[10px] text-slate-500 mb-0.5">Comp. ({uLabel})</label>
                       <input
                         type="number"
                         step="any"
@@ -692,11 +755,11 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                         onChange={(e) =>
                           updatePart(p.id, { length: parseDimensionToMm(e.target.value, unit) })
                         }
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-sm font-mono text-white"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-sm font-mono text-slate-900"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] text-slate-400 mb-0.5">Larg. ({uLabel})</label>
+                      <label className="block text-[10px] text-slate-500 mb-0.5">Larg. ({uLabel})</label>
                       <input
                         type="number"
                         step="any"
@@ -704,11 +767,11 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                         onChange={(e) =>
                           updatePart(p.id, { width: parseDimensionToMm(e.target.value, unit) })
                         }
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-sm font-mono text-white"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-sm font-mono text-slate-900"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] text-slate-400 mb-0.5">Qtd</label>
+                      <label className="block text-[10px] text-slate-500 mb-0.5">Qtd</label>
                       <input
                         type="number"
                         min={1}
@@ -716,19 +779,19 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                         onChange={(e) =>
                           updatePart(p.id, { qty: Math.max(1, parseInt(e.target.value, 10) || 1) })
                         }
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-sm font-mono text-white text-center"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-sm font-mono text-slate-900 text-center"
                       />
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <span className={`text-[11px] font-mono ${cutDiffers ? 'text-amber-400' : 'text-slate-500'}`}>
+                    <span className={`text-[11px] font-mono ${cutDiffers ? 'text-amber-600' : 'text-slate-500'}`}>
                       Corte: {formatDim(cs.cutLength, unit)}×{formatDim(cs.cutWidth, unit)}
                     </span>
                     <button
                       type="button"
                       onClick={() => setEditingPartId(p.id)}
-                      className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300"
+                      className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-700"
                     >
                       <span>Borda/Rasgo</span>
                       {renderSideBadges(p.edging, 'edging')}
@@ -744,7 +807,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                   <button
                     type="button"
                     onClick={onLoadSample}
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-medium cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-amber-700 border border-slate-300 text-xs font-medium cursor-pointer"
                   >
                     Carregar projeto exemplo
                   </button>
@@ -756,7 +819,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
           {/* Desktop Table */}
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-slate-950 text-slate-400 uppercase text-[11px] border-b border-slate-800">
+              <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] border-b border-slate-200">
                 <tr>
                   <th className="px-3 py-2.5 w-10">#</th>
                   <th className="px-2 py-2.5">Comp. ({uLabel})</th>
@@ -770,15 +833,15 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                   <th className="px-2 py-2.5 text-right w-20">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-slate-200">
                 {mat.parts.map((p) => {
                   const cs = getPartCutSize(p, mat.edgingTypes);
                   const cutDiffers =
                     Math.abs(cs.cutLength - p.length) > 0.05 ||
                     Math.abs(cs.cutWidth - p.width) > 0.05;
                   return (
-                    <tr key={p.id} className="hover:bg-slate-800/40 transition">
-                      <td className="px-3 py-2 font-mono text-slate-400">
+                    <tr key={p.id} className="hover:bg-slate-100/70 transition">
+                      <td className="px-3 py-2 font-mono text-slate-500">
                         <span className="inline-flex items-center gap-1.5">
                           <span
                             className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -797,7 +860,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                               length: parseDimensionToMm(e.target.value, unit),
                             })
                           }
-                          className="w-20 bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono text-white focus:border-amber-500 outline-none"
+                          className="w-20 bg-slate-50 border border-slate-200 rounded px-2 py-1 font-mono text-slate-900 focus:border-amber-500 outline-none"
                         />
                       </td>
                       <td className="px-2 py-1.5">
@@ -810,11 +873,11 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                               width: parseDimensionToMm(e.target.value, unit),
                             })
                           }
-                          className="w-20 bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono text-white focus:border-amber-500 outline-none"
+                          className="w-20 bg-slate-50 border border-slate-200 rounded px-2 py-1 font-mono text-slate-900 focus:border-amber-500 outline-none"
                         />
                       </td>
                       <td className="px-2 py-1.5 font-mono text-[11px] whitespace-nowrap">
-                        <span className={cutDiffers ? 'text-amber-400' : 'text-slate-500'}>
+                        <span className={cutDiffers ? 'text-amber-600' : 'text-slate-500'}>
                           {formatDim(cs.cutLength, unit)}×{formatDim(cs.cutWidth, unit)}
                         </span>
                       </td>
@@ -828,7 +891,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                               qty: Math.max(1, parseInt(e.target.value, 10) || 1),
                             })
                           }
-                          className="w-14 bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono text-white text-center"
+                          className="w-14 bg-slate-50 border border-slate-200 rounded px-2 py-1 font-mono text-slate-900 text-center"
                         />
                       </td>
                       <td className="px-2 py-1.5 text-center">
@@ -837,8 +900,8 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                           onClick={() => updatePart(p.id, { allowRotate: !p.allowRotate })}
                           className={`p-1.5 rounded border ${
                             p.allowRotate
-                              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
-                              : 'border-amber-500/40 bg-amber-500/10 text-amber-400'
+                              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600'
+                              : 'border-amber-500/40 bg-amber-500/10 text-amber-600'
                           }`}
                           title={
                             p.allowRotate
@@ -858,7 +921,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                           type="text"
                           value={p.name}
                           onChange={(e) => updatePart(p.id, { name: e.target.value })}
-                          className="w-full min-w-[130px] bg-transparent border border-transparent hover:border-slate-700 focus:border-amber-500 focus:bg-slate-950 rounded px-2 py-1 text-slate-100 outline-none"
+                          className="w-full min-w-[130px] bg-transparent border border-transparent hover:border-slate-300 focus:border-amber-500 focus:bg-slate-50 rounded px-2 py-1 text-slate-900 outline-none"
                         />
                       </td>
                       <td className="px-2 py-1.5">
@@ -885,7 +948,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => duplicatePart(p)}
-                          className="p-1.5 text-slate-400 hover:text-sky-400"
+                          className="p-1.5 text-slate-500 hover:text-sky-600"
                           title="Duplicar peça"
                         >
                           <Copy className="w-3.5 h-3.5" />
@@ -893,7 +956,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => deletePart(p.id)}
-                          className="p-1.5 text-slate-400 hover:text-rose-400"
+                          className="p-1.5 text-slate-500 hover:text-rose-600"
                           title="Excluir peça"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -911,7 +974,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                           <button
                             type="button"
                             onClick={onLoadSample}
-                            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-medium cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-amber-700 border border-slate-300 text-xs font-medium cursor-pointer"
                           >
                             Carregar projeto exemplo
                           </button>
@@ -929,19 +992,19 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
       {/* VISUAL 4-SIDE EDGING & GROOVING MODAL */}
       {editingPart && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setEditingPartId(null)}
         >
           <div
-            className="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl"
+            className="bg-white border border-slate-300 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-white">
+                <h3 className="text-base font-bold text-slate-900">
                   Fita de Borda & Rasgos — #{editingPart.id} {editingPart.name}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   Final: {formatDim(editingPart.length, unit)} × {formatDim(editingPart.width, unit, true)} •
                   Corte:{' '}
                   {(() => {
@@ -953,20 +1016,20 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setEditingPartId(null)}
-                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400"
+                className="p-1 rounded-lg hover:bg-slate-100 text-slate-500"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Interactive Part Diagram */}
-            <div className="bg-slate-950 border border-slate-800 rounded-xl p-5 flex flex-col items-center gap-3">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 flex flex-col items-center gap-3">
               {/* L1 Top */}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => cycleSide(editingPart, 'edging', 'l1')}
-                  className="px-3 py-1 rounded-lg text-xs font-semibold border border-slate-700 hover:border-amber-400 bg-slate-900 text-white"
+                  className="px-3 py-1 rounded-lg text-xs font-semibold border border-slate-300 hover:border-amber-400 bg-white text-slate-900"
                 >
                   L1 Borda:{' '}
                   {editingPart.edging.l1
@@ -976,7 +1039,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => cycleSide(editingPart, 'grooving', 'l1')}
-                  className="px-2.5 py-1 rounded-lg text-xs border border-slate-700 hover:border-amber-400 bg-slate-900 text-amber-300"
+                  className="px-2.5 py-1 rounded-lg text-xs border border-slate-300 hover:border-amber-400 bg-white text-amber-700"
                 >
                   Rasgo: {editingPart.grooving.l1 ? `#${editingPart.grooving.l1}` : 'Não'}
                 </button>
@@ -988,21 +1051,21 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => cycleSide(editingPart, 'edging', 'w1')}
-                    className="px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border border-slate-700 hover:border-amber-400 bg-slate-900 text-white"
+                    className="px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border border-slate-300 hover:border-amber-400 bg-white text-slate-900"
                   >
                     W1: {editingPart.edging.w1 ? `T${editingPart.edging.w1}` : '-'}
                   </button>
                   <button
                     type="button"
                     onClick={() => cycleSide(editingPart, 'grooving', 'w1')}
-                    className="px-2 sm:px-2.5 py-1 rounded-lg text-[11px] border border-slate-700 text-amber-300 bg-slate-900"
+                    className="px-2 sm:px-2.5 py-1 rounded-lg text-[11px] border border-slate-300 text-amber-700 bg-white"
                   >
                     R: {editingPart.grooving.w1 || '-'}
                   </button>
                 </div>
 
                 {/* Center Visual Box */}
-                <div className="relative flex-1 max-w-52 h-24 sm:h-28 bg-slate-900 rounded flex items-center justify-center text-xs font-mono text-slate-300 border border-slate-700">
+                <div className="relative flex-1 max-w-52 h-24 sm:h-28 bg-white rounded flex items-center justify-center text-xs font-mono text-slate-700 border border-slate-300">
                   {editingPart.edging.l1 > 0 && (
                     <div
                       className="absolute top-0 left-0 right-0 h-1.5 rounded-t"
@@ -1061,14 +1124,14 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => cycleSide(editingPart, 'edging', 'w2')}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 hover:border-amber-400 bg-slate-900 text-white"
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 hover:border-amber-400 bg-white text-slate-900"
                   >
                     W2: {editingPart.edging.w2 ? `T${editingPart.edging.w2}` : '-'}
                   </button>
                   <button
                     type="button"
                     onClick={() => cycleSide(editingPart, 'grooving', 'w2')}
-                    className="px-2.5 py-1 rounded-lg text-[11px] border border-slate-700 text-amber-300 bg-slate-900"
+                    className="px-2.5 py-1 rounded-lg text-[11px] border border-slate-300 text-amber-700 bg-white"
                   >
                     R: {editingPart.grooving.w2 || '-'}
                   </button>
@@ -1080,7 +1143,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => cycleSide(editingPart, 'edging', 'l2')}
-                  className="px-3 py-1 rounded-lg text-xs font-semibold border border-slate-700 hover:border-amber-400 bg-slate-900 text-white"
+                  className="px-3 py-1 rounded-lg text-xs font-semibold border border-slate-300 hover:border-amber-400 bg-white text-slate-900"
                 >
                   L2 Borda:{' '}
                   {editingPart.edging.l2
@@ -1090,7 +1153,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => cycleSide(editingPart, 'grooving', 'l2')}
-                  className="px-2.5 py-1 rounded-lg text-xs border border-slate-700 hover:border-amber-400 bg-slate-900 text-amber-300"
+                  className="px-2.5 py-1 rounded-lg text-xs border border-slate-300 hover:border-amber-400 bg-white text-amber-700"
                 >
                   Rasgo: {editingPart.grooving.l2 ? `#${editingPart.grooving.l2}` : 'Não'}
                 </button>
@@ -1104,7 +1167,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                 onClick={() =>
                   updatePart(editingPart.id, { edging: { l1: 1, l2: 1, w1: 1, w2: 1 } })
                 }
-                className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200"
+                className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800"
               >
                 4 Lados (Tipo 1)
               </button>
@@ -1113,7 +1176,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                 onClick={() =>
                   updatePart(editingPart.id, { edging: { l1: 2, l2: 2, w1: 2, w2: 2 } })
                 }
-                className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200"
+                className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800"
               >
                 4 Lados (Tipo 2)
               </button>
@@ -1125,7 +1188,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                     grooving: { l1: 0, l2: 0, w1: 0, w2: 0 },
                   })
                 }
-                className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/50 text-rose-300"
+                className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-rose-700"
               >
                 Limpar Tudo
               </button>
@@ -1137,21 +1200,21 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
       {/* SPREADSHEET COLUMN MAPPING IMPORT MODAL */}
       {importPreview && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setImportPreview(null)}
         >
           <div
-            className="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full p-5 space-y-4 shadow-2xl max-h-[88vh] flex flex-col"
+            className="bg-white border border-slate-300 rounded-2xl max-w-3xl w-full p-5 space-y-4 shadow-2xl max-h-[88vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-white">
+              <h3 className="text-base font-bold text-slate-900">
                 Importar Planilha — {importFile?.name}
               </h3>
               <button
                 type="button"
                 onClick={() => setImportPreview(null)}
-                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400"
+                className="p-1 rounded-lg hover:bg-slate-100 text-slate-500"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1170,13 +1233,13 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                 const maxCols = Math.max(1, ...(importPreview.rows.slice(0, 5).map((r) => r.length)));
                 return (
                   <div key={key}>
-                    <label className="block text-[11px] text-slate-400 mb-1">{label}</label>
+                    <label className="block text-[11px] text-slate-500 mb-1">{label}</label>
                     <select
                       value={mapping[key]}
                       onChange={(e) =>
                         setMapping({ ...mapping, [key]: Number(e.target.value) })
                       }
-                      className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-slate-900"
                     >
                       {(key === 'nameCol' || key === 'rotateCol') && (
                         <option value={-1}>Não importar</option>
@@ -1192,7 +1255,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
               })}
             </div>
 
-            <label className="flex items-center gap-2 text-xs text-slate-300">
+            <label className="flex items-center gap-2 text-xs text-slate-700">
               <input
                 type="checkbox"
                 checked={mapping.skipFirstRow}
@@ -1202,7 +1265,7 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
               Ignorar primeira linha (cabeçalho)
             </label>
 
-            <div className="flex-1 overflow-auto border border-slate-800 rounded-lg">
+            <div className="flex-1 overflow-auto border border-slate-200 rounded-lg">
               <table className="w-full text-xs text-left">
                 <tbody>
                   {importPreview.rows.slice(0, 15).map((r, ri) => (
@@ -1210,8 +1273,8 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
                       key={ri}
                       className={
                         ri === 0 && mapping.skipFirstRow
-                          ? 'bg-slate-800 text-slate-400 font-semibold'
-                          : 'border-t border-slate-800/60'
+                          ? 'bg-slate-100 text-slate-500 font-semibold'
+                          : 'border-t border-slate-200'
                       }
                     >
                       {r.slice(0, 8).map((cell, ci) => (
@@ -1229,14 +1292,14 @@ export const PartsPanel: React.FC<PartsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => confirmSpreadsheetImport(false)}
-                className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-semibold"
               >
                 Adicionar às Peças Atuais
               </button>
               <button
                 type="button"
                 onClick={() => confirmSpreadsheetImport(true)}
-                className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold"
+                className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold"
               >
                 Substituir Lista
               </button>

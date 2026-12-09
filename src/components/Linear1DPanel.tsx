@@ -97,45 +97,45 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
       {/* Left Config & Input */}
       <div className="xl:col-span-5 space-y-4">
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <Ruler className="w-4 h-4 text-amber-400" />
+            <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+              <Ruler className="w-4 h-4 text-amber-600" />
               Corte Linear 1D (Perfis, Barras, Tubos)
             </h2>
             <button
               type="button"
               onClick={export1DCsv}
-              className="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+              className="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 inline-flex items-center gap-1 cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5 text-amber-400" /> CSV
+              <Download className="w-3.5 h-3.5 text-amber-600" /> CSV
             </button>
           </div>
 
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Material / Perfil</label>
+            <label className="block text-[11px] text-slate-500 mb-1">Material / Perfil</label>
             <input
               type="text"
               value={order1D.name}
               onChange={(e) => onUpdate({ ...order1D, name: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900"
             />
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Barra ({uLabel})</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Barra ({uLabel})</label>
               <input
                 type="number"
                 value={Math.round(fromMm(primaryStock.length, unit) * 10) / 10}
                 onChange={(e) =>
                   updatePrimaryLength(Math.max(10, parseDimensionToMm(e.target.value, unit)))
                 }
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono text-slate-900"
               />
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Serra ({uLabel})</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Serra ({uLabel})</label>
               <input
                 type="number"
                 step="0.5"
@@ -146,11 +146,11 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
                     blade: Math.max(0, parseDimensionToMm(e.target.value, unit)),
                   })
                 }
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono text-slate-900"
               />
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Refilo Pontas</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Refilo Pontas</label>
               <input
                 type="number"
                 value={Math.round(fromMm(order1D.trimStart, unit) * 10) / 10}
@@ -158,11 +158,11 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
                   const v = Math.max(0, parseDimensionToMm(e.target.value, unit));
                   onUpdate({ ...order1D, trimStart: v, trimEnd: v });
                 }}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono text-slate-900"
               />
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Sobra Útil Mín.</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Sobra Útil Mín.</label>
               <input
                 type="number"
                 value={Math.round(fromMm(order1D.minRemnant, unit) * 10) / 10}
@@ -172,16 +172,16 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
                     minRemnant: Math.max(0, parseDimensionToMm(e.target.value, unit)),
                   })
                 }
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono text-slate-900"
               />
             </div>
           </div>
 
           {/* Remnant bars */}
-          <form onSubmit={addRemnantBar} className="pt-2 border-t border-slate-800 space-y-2">
+          <form onSubmit={addRemnantBar} className="pt-2 border-t border-slate-200 space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-300 font-medium">Sobras em Estoque (Barras)</span>
-              <label className="flex items-center gap-1.5 text-[11px] text-slate-400 cursor-pointer">
+              <span className="text-slate-700 font-medium">Sobras em Estoque (Barras)</span>
+              <label className="flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={order1D.remnantsFirst}
@@ -197,14 +197,14 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
                 value={remLen}
                 onChange={(e) => setRemLen(e.target.value)}
                 placeholder="Comp."
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white"
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900"
               />
               <input
                 type="number"
                 min={1}
                 value={remQty}
                 onChange={(e) => setRemQty(e.target.value)}
-                className="w-16 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs font-mono text-white text-center"
+                className="w-16 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono text-slate-900 text-center"
               />
               <button
                 type="submit"
@@ -219,7 +219,7 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
                 .map((s) => (
                   <span
                     key={s.id}
-                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-emerald-950/60 border border-emerald-700/50 text-emerald-300 text-[11px] font-mono"
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-emerald-50 border border-emerald-300 text-emerald-700 text-[11px] font-mono"
                   >
                     {formatDim(s.length, unit, true)} ×{s.qty}
                     <button
@@ -230,7 +230,7 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
                           stocks: order1D.stocks.filter((x) => x.id !== s.id),
                         })
                       }
-                      className="text-emerald-500 hover:text-rose-400"
+                      className="text-emerald-500 hover:text-rose-600"
                     >
                       ×
                     </button>
@@ -241,39 +241,39 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
         </div>
 
         {/* 1D Parts List */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-white">Cortes Solicitados</h3>
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900">Cortes Solicitados</h3>
           <form onSubmit={addPart} className="grid grid-cols-12 gap-2">
             <input
               type="text"
               value={newLen}
               onChange={(e) => setNewLen(e.target.value)}
               placeholder={`Comp. (${uLabel})`}
-              className="col-span-3 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white"
+              className="col-span-3 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900"
             />
             <input
               type="number"
               min={1}
               value={newQty}
               onChange={(e) => setNewQty(e.target.value)}
-              className="col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white text-center"
+              className="col-span-2 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-mono text-slate-900 text-center"
             />
             <input
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Descrição"
-              className="col-span-5 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+              className="col-span-5 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900"
             />
             <button
               type="submit"
-              className="col-span-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center cursor-pointer"
+              className="col-span-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center justify-center cursor-pointer"
             >
               <Plus className="w-4 h-4" />
             </button>
           </form>
 
-          <div className="divide-y divide-slate-800 max-h-80 overflow-auto">
+          <div className="divide-y divide-slate-200 max-h-80 overflow-auto">
             {order1D.parts.map((p) => (
               <div key={p.id} className="py-2 flex items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
@@ -281,11 +281,11 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
                     className="w-2.5 h-2.5 rounded-full"
                     style={{ backgroundColor: p.color }}
                   />
-                  <span className="font-mono font-bold text-white">
+                  <span className="font-mono font-bold text-slate-900">
                     {formatDim(p.length, unit, true)}
                   </span>
-                  <span className="text-amber-400 font-mono">×{p.qty}</span>
-                  <span className="text-slate-400">{p.name}</span>
+                  <span className="text-amber-600 font-mono">×{p.qty}</span>
+                  <span className="text-slate-500">{p.name}</span>
                 </div>
                 <button
                   type="button"
@@ -295,7 +295,7 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
                       parts: order1D.parts.filter((x) => x.id !== p.id),
                     })
                   }
-                  className="text-slate-500 hover:text-rose-400 p-1"
+                  className="text-slate-500 hover:text-rose-600 p-1"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -308,38 +308,38 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
       {/* Right: Visual 1D Bar Results */}
       <div className="xl:col-span-7 space-y-4">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-            <div className="text-[11px] text-slate-400">Barras / Retalhos</div>
-            <div className="text-xl font-bold font-mono text-white mt-0.5">
+          <div className="bg-white border border-slate-200 rounded-xl p-3">
+            <div className="text-[11px] text-slate-500">Barras / Retalhos</div>
+            <div className="text-xl font-bold font-mono text-slate-900 mt-0.5">
               {result.totalBarsUsed}
               {result.totalRemnantsUsed > 0 && (
-                <span className="text-sm text-emerald-400 ml-1">+{result.totalRemnantsUsed} ret.</span>
+                <span className="text-sm text-emerald-600 ml-1">+{result.totalRemnantsUsed} ret.</span>
               )}
             </div>
           </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-            <div className="text-[11px] text-slate-400">Aproveitamento</div>
-            <div className="text-xl font-bold font-mono text-emerald-400 mt-0.5">
+          <div className="bg-white border border-slate-200 rounded-xl p-3">
+            <div className="text-[11px] text-slate-500">Aproveitamento</div>
+            <div className="text-xl font-bold font-mono text-emerald-600 mt-0.5">
               {result.utilizationPct.toFixed(1)}%
             </div>
           </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-            <div className="text-[11px] text-slate-400">Perda / Refugo</div>
-            <div className="text-xl font-bold font-mono text-rose-400 mt-0.5">
+          <div className="bg-white border border-slate-200 rounded-xl p-3">
+            <div className="text-[11px] text-slate-500">Perda / Refugo</div>
+            <div className="text-xl font-bold font-mono text-rose-600 mt-0.5">
               {result.wastePct.toFixed(1)}%
             </div>
           </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-            <div className="text-[11px] text-slate-400">Total Linear / Cortes</div>
-            <div className="text-sm font-bold font-mono text-white mt-1">
+          <div className="bg-white border border-slate-200 rounded-xl p-3">
+            <div className="text-[11px] text-slate-500">Total Linear / Cortes</div>
+            <div className="text-sm font-bold font-mono text-slate-900 mt-1">
               {formatLinearLength(result.totalStockLengthM, unit)} • {result.totalCuts} cortes
             </div>
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-            <Scissors className="w-4 h-4 text-amber-400" />
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+            <Scissors className="w-4 h-4 text-amber-600" />
             Mapa de Corte Linear ({result.bars.length} barras)
           </h3>
 
@@ -347,22 +347,22 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
             {result.bars.map((bar) => (
               <div
                 key={bar.id}
-                className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2"
+                className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2"
               >
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-white">
+                  <span className="font-semibold text-slate-900">
                     {bar.isRemnant ? 'Retalho' : 'Barra'} #{bar.index} —{' '}
-                    <span className="font-mono text-amber-400">
+                    <span className="font-mono text-amber-600">
                       {formatDim(bar.stockLength, unit, true)}
                     </span>
                   </span>
                   <div className="flex items-center gap-3 text-[11px]">
-                    <span className="text-emerald-400 font-mono">
+                    <span className="text-emerald-600 font-mono">
                       {bar.utilizationPct.toFixed(1)}% uso
                     </span>
                     <span
                       className={
-                        bar.usableRemainder ? 'text-emerald-300 font-mono' : 'text-slate-500 font-mono'
+                        bar.usableRemainder ? 'text-emerald-700 font-mono' : 'text-slate-500 font-mono'
                       }
                     >
                       Sobra: {formatDim(bar.remainder, unit, true)}
@@ -374,7 +374,7 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
                 {/* SVG Bar Graphic */}
                 <svg
                   viewBox={`0 0 ${bar.stockLength} 62`}
-                  className="w-full h-14 bg-slate-900 rounded border border-slate-800"
+                  className="w-full h-14 bg-white rounded border border-slate-200"
                   preserveAspectRatio="none"
                 >
                   {bar.pieces.map((pc) => (
@@ -411,7 +411,7 @@ export const Linear1DPanel: React.FC<Linear1DPanelProps> = ({
                   {bar.pieces.map((pc) => (
                     <span
                       key={pc.uid}
-                      className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-200 font-mono inline-flex items-center gap-1"
+                      className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-800 font-mono inline-flex items-center gap-1"
                     >
                       <span
                         className="w-2 h-2 rounded-full"

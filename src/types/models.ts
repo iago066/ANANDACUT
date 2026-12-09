@@ -45,6 +45,8 @@ export interface EdgeType {
   overHang: boolean; // add overhang allowance for tape length calculation
   overHangValue: number; // mm per edge or per end
   overHangTwoEnds: boolean;
+  rollLengthM?: number; // meters per roll (default 20m)
+  pricePerRoll?: number; // BRL per full roll
 }
 
 export interface GrooveType {
@@ -89,6 +91,9 @@ export interface Remnant2D {
 export interface Material2D {
   id: string;
   name: string;
+  roomName?: string; // e.g. "Cozinha", "Quarto Casal"
+  furnitureName?: string; // e.g. "Armário Aéreo 4 Portas"
+  pricePerSheet?: number; // BRL per full sheet
   thickness: number; // mm
   density: number; // kg/m³ (e.g. 720 for MDF)
   sheetLength: number; // mm
@@ -398,6 +403,58 @@ export interface LabelTemplate {
   elements: LabelElement[];
 }
 
+// ---------- Catalog & Budgeting ----------
+export type HardwareCategory =
+  | 'puxador'
+  | 'corredica'
+  | 'dobradica'
+  | 'sapata'
+  | 'outros';
+
+export interface CatalogMdfItem {
+  id: string;
+  name: string;
+  thickness: number; // mm
+  sheetLength: number; // mm
+  sheetWidth: number; // mm
+  pricePerSheet: number; // R$
+}
+
+export interface CatalogEdgingItem {
+  id: string;
+  name: string;
+  thickness: number; // mm
+  rollLengthM: number; // meters per roll (default 20)
+  pricePerRoll: number; // R$ per full roll
+  color: string;
+}
+
+export interface CatalogHardwareItem {
+  id: string;
+  category: HardwareCategory;
+  name: string;
+  unit: string; // 'un', 'par', 'kit', 'm'
+  unitPrice: number; // R$
+}
+
+export interface ProjectHardwareUsage {
+  id: string;
+  catalogItemId?: string;
+  category: HardwareCategory;
+  name: string;
+  roomName: string;
+  furnitureName: string;
+  qty: number;
+  unit: string;
+  unitPrice: number;
+}
+
+export interface PricingCatalog {
+  mdf: CatalogMdfItem[];
+  edging: CatalogEdgingItem[];
+  hardware: CatalogHardwareItem[];
+}
+
 export interface Order2D {
   version: string;
   units: DimensionUnit;
@@ -406,6 +463,8 @@ export interface Order2D {
   info: OrderInfo;
   activeMaterialIndex: number;
   materials: Material2D[];
+  catalog: PricingCatalog;
+  hardwareUsage: ProjectHardwareUsage[];
   linear1D: LinearOrder1D;
   pdfSettings: PdfSettings;
   dxfOptions: DxfOptions;

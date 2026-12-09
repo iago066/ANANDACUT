@@ -1,5 +1,12 @@
-import type { Material2D, Part2D } from '../types/models';
+import type {
+  HardwareCategory,
+  Material2D,
+  Part2D,
+  PricingCatalog,
+  ProjectHardwareUsage,
+} from '../types/models';
 import { PART_PALETTE, createMaterial } from '../data/defaults';
+import { matchMdfPrice } from '../engine/pricing';
 
 export interface AiPartProposal {
   name: string;
@@ -17,20 +24,40 @@ export interface AiMaterialProposal {
   parts: AiPartProposal[];
 }
 
-export interface AiFurnitureAnalysis {
-  furnitureName: string;
-  summary: string;
-  confidence: 'high' | 'medium' | 'estimated';
+export interface AiHardwareProposal {
+  category: HardwareCategory;
+  name: string;
+  qty: number;
+  unit: string;
+}
+
+export interface AiFurnitureProposal {
+  id: string;
+  name: string;
   overallDimensions: {
     widthMm: number;
     heightMm: number;
     depthMm: number;
   };
-  assumptions: string[];
   materials: AiMaterialProposal[];
+  hardware: AiHardwareProposal[];
 }
 
-export interface AnalyzeImageParams {
+export interface AiRoomProposal {
+  id: string;
+  name: string;
+  furnitures: AiFurnitureProposal[];
+}
+
+export interface AiProjectAnalysis {
+  projectTitle: string;
+  summary: string;
+  confidence: 'high' | 'medium' | 'estimated';
+  assumptions: string[];
+  rooms: AiRoomProposal[];
+}
+
+export interface AnalyzeFileParams {
   file: File;
   materialName: string;
   backMaterialName: string;
@@ -45,11 +72,37 @@ export interface AnalyzeImageParams {
   localApiKey?: string;
 }
 
-/** Compress image client-side so large phone camera photos upload fast & cleanly */
-export async function compressImageToBase64(
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Prepares either an Image (compressed JPEG) or a PDF (raw base64) for Gemini Vision API.
+ */
+export async function prepareFileForAi(
   file: File,
-  maxSide = 1600
-): Promise<{ base64: string; mimeType: string; dataUrl: string }> {
+  maxImageSide = 1600
+): Promise<{ base64: string; mimeType: string }> {
+  const isPdf =
+    file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
+  if (isPdf) {
+    if (file.size > 16 * 1024 * 1024) {
+      throw new Error('O PDF excede 16 MB. Tente exportar um PDF mais leve ou dividido por ambiente.');
+    }
+    const buf = await file.arrayBuffer();
+    return {
+      base64: arrayBufferToBase64(buf),
+      mimeType: 'application/pdf',
+    };
+  }
+
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Falha ao ler o arquivo de imagem.'));
@@ -58,8 +111,8 @@ export async function compressImageToBase64(
       img.onerror = () => reject(new Error('Arquivo de imagem inválido ou corrompido.'));
       img.onload = () => {
         let { width, height } = img;
-        if (Math.max(width, height) > maxSide) {
-          const ratio = maxSide / Math.max(width, height);
+        if (Math.max(width, height) > maxImageSide) {
+          const ratio = maxImageSide / Math.max(width, height);
           width = Math.round(width * ratio);
           height = Math.round(height * ratio);
         }
@@ -76,7 +129,7 @@ export async function compressImageToBase64(
         ctx.drawImage(img, 0, 0, width, height);
         const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
         const base64 = dataUrl.split(',')[1] || '';
-        resolve({ base64, mimeType: 'image/jpeg', dataUrl });
+        resolve({ base64, mimeType: 'image/jpeg' });
       };
       img.src = String(reader.result);
     };
@@ -95,83 +148,167 @@ export async function checkServerAiHealth(): Promise<boolean> {
   }
 }
 
-function sanitizeAnalysis(raw: unknown): AiFurnitureAnalysis {
-  const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const dims = (obj.overallDimensions && typeof obj.overallDimensions === 'object'
-    ? obj.overallDimensions
-    : {}) as Record<string, unknown>;
+function sanitizeParts(rawParts: unknown): AiPartProposal[] {
+  const arr = Array.isArray(rawParts) ? rawParts : [];
+  const clampEdge = (v: unknown) => {
+    const n = Math.round(Number(v) || 0);
+    return n >= 2 ? 2 : n === 1 ? 1 : 0;
+  };
+  return arr
+    .map((p, pi) => {
+      const po = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
+      const length = Math.max(10, Math.round(Number(po.length) || 0));
+      const width = Math.max(10, Math.round(Number(po.width) || 0));
+      const qty = Math.max(1, Math.round(Number(po.qty) || 1));
+      const ed = (po.edging && typeof po.edging === 'object' ? po.edging : {}) as Record<string, unknown>;
+      const gr = (po.grooving && typeof po.grooving === 'object' ? po.grooving : {}) as Record<string, unknown>;
+      return {
+        name: String(po.name || `Peça #${pi + 1}`).trim(),
+        length,
+        width,
+        qty,
+        allowRotate: po.allowRotate !== false,
+        edging: {
+          l1: clampEdge(ed.l1),
+          l2: clampEdge(ed.l2),
+          w1: clampEdge(ed.w1),
+          w2: clampEdge(ed.w2),
+        },
+        grooving: {
+          l1: Number(gr.l1) ? 1 : 0,
+          l2: Number(gr.l2) ? 1 : 0,
+          w1: Number(gr.w1) ? 1 : 0,
+          w2: Number(gr.w2) ? 1 : 0,
+        },
+      };
+    })
+    .filter((p) => p.length > 0 && p.width > 0);
+}
 
-  const rawMaterials = Array.isArray(obj.materials) ? obj.materials : [];
-  const materials: AiMaterialProposal[] = rawMaterials
+function sanitizeMaterials(rawMaterials: unknown): AiMaterialProposal[] {
+  const arr = Array.isArray(rawMaterials) ? rawMaterials : [];
+  return arr
     .map((m, mi) => {
       const mo = (m && typeof m === 'object' ? m : {}) as Record<string, unknown>;
-      const rawParts = Array.isArray(mo.parts) ? mo.parts : [];
-      const parts: AiPartProposal[] = rawParts
-        .map((p, pi) => {
-          const po = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
-          const length = Math.max(10, Math.round(Number(po.length) || 0));
-          const width = Math.max(10, Math.round(Number(po.width) || 0));
-          const qty = Math.max(1, Math.round(Number(po.qty) || 1));
-          const ed = (po.edging && typeof po.edging === 'object' ? po.edging : {}) as Record<string, unknown>;
-          const gr = (po.grooving && typeof po.grooving === 'object' ? po.grooving : {}) as Record<string, unknown>;
-          const clampEdge = (v: unknown) => {
-            const n = Math.round(Number(v) || 0);
-            return n >= 2 ? 2 : n === 1 ? 1 : 0;
-          };
-          return {
-            name: String(po.name || `Peça #${pi + 1}`).trim(),
-            length,
-            width,
-            qty,
-            allowRotate: po.allowRotate !== false,
-            edging: {
-              l1: clampEdge(ed.l1),
-              l2: clampEdge(ed.l2),
-              w1: clampEdge(ed.w1),
-              w2: clampEdge(ed.w2),
-            },
-            grooving: {
-              l1: Number(gr.l1) ? 1 : 0,
-              l2: Number(gr.l2) ? 1 : 0,
-              w1: Number(gr.w1) ? 1 : 0,
-              w2: Number(gr.w2) ? 1 : 0,
-            },
-          };
-        })
-        .filter((p) => p.length > 0 && p.width > 0);
-
       return {
         name: String(mo.name || `MDF Material ${mi + 1}`).trim(),
         thickness: Math.max(3, Number(mo.thickness) || 18),
-        parts,
+        parts: sanitizeParts(mo.parts),
       };
     })
     .filter((m) => m.parts.length > 0);
+}
 
+function sanitizeHardware(rawHw: unknown): AiHardwareProposal[] {
+  const arr = Array.isArray(rawHw) ? rawHw : [];
+  const validCats: HardwareCategory[] = [
+    'puxador',
+    'corredica',
+    'dobradica',
+    'sapata',
+    'outros',
+  ];
+  return arr
+    .map((h) => {
+      const ho = (h && typeof h === 'object' ? h : {}) as Record<string, unknown>;
+      const rawCat = String(ho.category || 'outros').toLowerCase() as HardwareCategory;
+      const category: HardwareCategory = validCats.includes(rawCat) ? rawCat : 'outros';
+      return {
+        category,
+        name: String(ho.name || 'Ferragem').trim(),
+        qty: Math.max(1, Math.round(Number(ho.qty) || 1)),
+        unit: String(ho.unit || (category === 'corredica' ? 'par' : 'un')).trim(),
+      };
+    })
+    .filter((h) => h.qty > 0);
+}
+
+export function sanitizeAnalysis(raw: unknown): AiProjectAnalysis {
+  const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const confRaw = String(obj.confidence || 'estimated');
-  const confidence: AiFurnitureAnalysis['confidence'] =
+  const confidence: AiProjectAnalysis['confidence'] =
     confRaw === 'high' || confRaw === 'medium' ? confRaw : 'estimated';
 
+  let rooms: AiRoomProposal[] = [];
+
+  if (Array.isArray(obj.rooms) && obj.rooms.length > 0) {
+    rooms = obj.rooms
+      .map((r, ri) => {
+        const ro = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>;
+        const rawFurns = Array.isArray(ro.furnitures) ? ro.furnitures : [];
+        const furnitures: AiFurnitureProposal[] = rawFurns
+          .map((f, fi) => {
+            const fo = (f && typeof f === 'object' ? f : {}) as Record<string, unknown>;
+            const dims = (fo.overallDimensions && typeof fo.overallDimensions === 'object'
+              ? fo.overallDimensions
+              : {}) as Record<string, unknown>;
+            return {
+              id: `room-${ri}-furn-${fi}`,
+              name: String(fo.name || `Móvel ${fi + 1}`).trim(),
+              overallDimensions: {
+                widthMm: Math.round(Number(dims.widthMm) || 0),
+                heightMm: Math.round(Number(dims.heightMm) || 0),
+                depthMm: Math.round(Number(dims.depthMm) || 0),
+              },
+              materials: sanitizeMaterials(fo.materials),
+              hardware: sanitizeHardware(fo.hardware),
+            };
+          })
+          .filter((f) => f.materials.length > 0);
+
+        return {
+          id: `room-${ri}`,
+          name: String(ro.name || `Ambiente ${ri + 1}`).trim(),
+          furnitures,
+        };
+      })
+      .filter((r) => r.furnitures.length > 0);
+  } else if (Array.isArray(obj.materials)) {
+    // Backward compatibility with flat single-furniture responses
+    const dims = (obj.overallDimensions && typeof obj.overallDimensions === 'object'
+      ? obj.overallDimensions
+      : {}) as Record<string, unknown>;
+    const mats = sanitizeMaterials(obj.materials);
+    if (mats.length > 0) {
+      rooms = [
+        {
+          id: 'room-0',
+          name: 'Ambiente Principal',
+          furnitures: [
+            {
+              id: 'room-0-furn-0',
+              name: String(obj.furnitureName || obj.projectTitle || 'Móvel Identificado').trim(),
+              overallDimensions: {
+                widthMm: Math.round(Number(dims.widthMm) || 0),
+                heightMm: Math.round(Number(dims.heightMm) || 0),
+                depthMm: Math.round(Number(dims.depthMm) || 0),
+              },
+              materials: mats,
+              hardware: sanitizeHardware(obj.hardware),
+            },
+          ],
+        },
+      ];
+    }
+  }
+
   return {
-    furnitureName: String(obj.furnitureName || 'Móvel Identificado').trim(),
+    projectTitle: String(
+      obj.projectTitle || obj.furnitureName || 'Projeto Analisado por IA'
+    ).trim(),
     summary: String(obj.summary || '').trim(),
     confidence,
-    overallDimensions: {
-      widthMm: Math.round(Number(dims.widthMm) || 0),
-      heightMm: Math.round(Number(dims.heightMm) || 0),
-      depthMm: Math.round(Number(dims.depthMm) || 0),
-    },
     assumptions: Array.isArray(obj.assumptions)
       ? obj.assumptions.map((a) => String(a)).filter(Boolean)
       : [],
-    materials,
+    rooms,
   };
 }
 
-export async function analyzeFurnitureImage(
-  params: AnalyzeImageParams
-): Promise<AiFurnitureAnalysis> {
-  const { base64, mimeType } = await compressImageToBase64(params.file);
+export async function analyzeFurnitureFile(
+  params: AnalyzeFileParams
+): Promise<AiProjectAnalysis> {
+  const { base64, mimeType } = await prepareFileForAi(params.file);
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (params.localApiKey?.trim()) {
@@ -182,8 +319,10 @@ export async function analyzeFurnitureImage(
     method: 'POST',
     headers,
     body: JSON.stringify({
+      fileBase64: base64,
       imageBase64: base64,
       mimeType,
+      fileName: params.file.name,
       materialName: params.materialName,
       backMaterialName: params.backMaterialName,
       sheetLength: params.sheetLength,
@@ -197,7 +336,6 @@ export async function analyzeFurnitureImage(
     }),
   });
 
-  // In local Vite dev mode, /api/analyze-image isn't mounted — fallback to direct Gemini call if localApiKey is provided
   if (res.status === 404 && params.localApiKey?.trim()) {
     return callGeminiDirectFromBrowser(params, base64, mimeType, params.localApiKey.trim());
   }
@@ -211,26 +349,28 @@ export async function analyzeFurnitureImage(
   if (!res.ok || !data?.analysis) {
     throw new Error(
       data?.error ||
-        `Erro ao analisar imagem (HTTP ${res.status}). Verifique se o deploy do Worker com GEMINI_API foi concluído.`
+        `Erro ao analisar arquivo (HTTP ${res.status}). Verifique se o Worker com GEMINI_API está ativo.`
     );
   }
 
   const parsed = sanitizeAnalysis(data.analysis);
-  if (parsed.materials.length === 0) {
-    throw new Error('A IA não encontrou peças de MDF nesta imagem. Tente uma foto mais nítida ou informe as medidas.');
+  if (parsed.rooms.length === 0) {
+    throw new Error(
+      'A IA não encontrou móveis/peças de MDF neste arquivo. Tente uma imagem/PDF mais nítido ou informe observações.'
+    );
   }
   return parsed;
 }
 
 async function callGeminiDirectFromBrowser(
-  params: AnalyzeImageParams,
+  params: AnalyzeFileParams,
   base64: string,
   mimeType: string,
   apiKey: string
-): Promise<AiFurnitureAnalysis> {
-  const prompt = `Analise esta imagem de móvel/desenho técnico e retorne APENAS JSON válido (sem markdown) no formato:
-{"furnitureName":"...","summary":"...","confidence":"high|medium|estimated","overallDimensions":{"widthMm":0,"heightMm":0,"depthMm":0},"assumptions":["..."],"materials":[{"name":"MDF ${params.thickness}mm","thickness":${params.thickness},"parts":[{"name":"...","length":800,"width":500,"qty":2,"allowRotate":true,"edging":{"l1":1,"l2":0,"w1":0,"w2":0},"grooving":{"l1":0,"l2":0,"w1":0,"w2":0}}]}]}
-Chapa: ${params.sheetLength}x${params.sheetWidth}mm, MDF principal ${params.thickness}mm, fundo ${params.backThickness}mm.
+): Promise<AiProjectAnalysis> {
+  const prompt = `Analise este arquivo (${mimeType}) de projeto de marcenaria/móveis, separe por AMBIENTE (rooms) e por MÓVEL (furnitures) e retorne APENAS JSON válido no formato:
+{"projectTitle":"...","summary":"...","confidence":"high|medium|estimated","assumptions":["..."],"rooms":[{"name":"Cozinha","furnitures":[{"name":"Armário","overallDimensions":{"widthMm":0,"heightMm":0,"depthMm":0},"materials":[{"name":"${params.materialName}","thickness":${params.thickness},"parts":[{"name":"...","length":800,"width":500,"qty":2,"allowRotate":true,"edging":{"l1":1,"l2":0,"w1":0,"w2":0},"grooving":{"l1":0,"l2":0,"w1":0,"w2":0}}]}],"hardware":[{"category":"dobradica","name":"Dobradiça","qty":4,"unit":"un"}]}]}]}
+Chapa: ${params.sheetLength}x${params.sheetWidth}mm, material principal ${params.materialName} (${params.thickness}mm), fundo ${params.backMaterialName} (${params.backThickness}mm).
 ${params.knownWidthMm ? `Largura: ${params.knownWidthMm}mm.` : ''} ${params.knownHeightMm ? `Altura: ${params.knownHeightMm}mm.` : ''} ${params.knownDepthMm ? `Profundidade: ${params.knownDepthMm}mm.` : ''} ${params.notes || ''}`;
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -266,22 +406,43 @@ ${params.knownWidthMm ? `Largura: ${params.knownWidthMm}mm.` : ''} ${params.know
   return sanitizeAnalysis(JSON.parse(cleaned));
 }
 
-/** Convert AI proposals into real AnandaCut Material2D objects ready for optimization */
-export function aiProposalToMaterials(
-  proposal: AiFurnitureAnalysis,
+/**
+ * Converts a single AI furniture into Material2D[] + matched ProjectHardwareUsage[].
+ */
+export function aiFurnitureToProjectItems(
+  roomName: string,
+  furniture: AiFurnitureProposal,
   sheetLength: number,
   sheetWidth: number,
-  blade: number
-): Material2D[] {
-  return proposal.materials.map((m, mi) => {
+  blade: number,
+  catalog: PricingCatalog
+): { materials: Material2D[]; hardware: ProjectHardwareUsage[] } {
+  const ts = Date.now();
+  const materials: Material2D[] = furniture.materials.map((m, mi) => {
     const mat = createMaterial(
-      `mat-ai-${Date.now()}-${mi}`,
+      `mat-ai-${ts}-${furniture.id}-${mi}`,
       m.name,
       m.thickness,
       sheetLength,
       sheetWidth
     );
+    mat.roomName = roomName;
+    mat.furnitureName = furniture.name;
     mat.blade = blade;
+    mat.pricePerSheet = matchMdfPrice(mat, catalog.mdf);
+    // Sync edging roll lengths & prices from catalog
+    mat.edgingTypes = mat.edgingTypes.map((et, idx) => {
+      const catEdge = catalog.edging[idx];
+      if (!catEdge) return et;
+      return {
+        ...et,
+        name: catEdge.name,
+        thickness: catEdge.thickness,
+        rollLengthM: catEdge.rollLengthM,
+        pricePerRoll: catEdge.pricePerRoll,
+        color: catEdge.color,
+      };
+    });
     mat.parts = m.parts.map<Part2D>((p, pi) => ({
       id: pi + 1,
       length: p.length,
@@ -297,4 +458,21 @@ export function aiProposalToMaterials(
     }));
     return mat;
   });
+
+  const hardware: ProjectHardwareUsage[] = furniture.hardware.map((h, hi) => {
+    const catMatch = catalog.hardware.find((c) => c.category === h.category);
+    return {
+      id: `hw-ai-${ts}-${furniture.id}-${hi}`,
+      catalogItemId: catMatch?.id,
+      category: h.category,
+      name: h.name || catMatch?.name || 'Ferragem',
+      roomName,
+      furnitureName: furniture.name,
+      qty: h.qty,
+      unit: h.unit || catMatch?.unit || 'un',
+      unitPrice: catMatch?.unitPrice ?? 0,
+    };
+  });
+
+  return { materials, hardware };
 }

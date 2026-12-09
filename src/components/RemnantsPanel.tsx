@@ -92,14 +92,14 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
       <div className="lg:col-span-8 space-y-4">
         <form
           onSubmit={handleAdd}
-          className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3"
+          className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <Recycle className="w-4 h-4 text-emerald-400" />
+            <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+              <Recycle className="w-4 h-4 text-emerald-600" />
               Estoque de Retalhos — {material.name}
             </h2>
-            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={material.snipsCutFirst}
@@ -114,56 +114,56 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
 
           <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
             <div className="sm:col-span-2">
-              <label className="block text-[11px] text-slate-400 mb-1">Comp. ({uLabel})</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Comp. ({uLabel})</label>
               <input
                 type="text"
                 value={newL}
                 onChange={(e) => setNewL(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-mono text-white"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-mono text-slate-900"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-[11px] text-slate-400 mb-1">Larg. ({uLabel})</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Larg. ({uLabel})</label>
               <input
                 type="text"
                 value={newW}
                 onChange={(e) => setNewW(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-mono text-white"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-mono text-slate-900"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-[11px] text-slate-400 mb-1">Margem ({uLabel})</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Margem ({uLabel})</label>
               <input
                 type="text"
                 value={newMargin}
                 onChange={(e) => setNewMargin(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm font-mono text-white"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-mono text-slate-900"
               />
             </div>
             <div className="sm:col-span-1">
-              <label className="block text-[11px] text-slate-400 mb-1">Qtd</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Qtd</label>
               <input
                 type="number"
                 min={1}
                 value={newQty}
                 onChange={(e) => setNewQty(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-sm font-mono text-white"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-sm font-mono text-slate-900"
               />
             </div>
             <div className="col-span-2 sm:col-span-3">
-              <label className="block text-[11px] text-slate-400 mb-1">Identificação</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Identificação</label>
               <input
                 type="text"
                 value={newLabel}
                 onChange={(e) => setNewLabel(e.target.value)}
                 placeholder="Ex: Prateleira Estoque"
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-sm text-slate-900"
               />
             </div>
             <div className="col-span-2 sm:col-span-2">
               <button
                 type="submit"
-                className="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-1 cursor-pointer"
+                className="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Plus className="w-4 h-4" /> Inserir
               </button>
@@ -171,9 +171,9 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
           </div>
         </form>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           {/* Mobile Cards */}
-          <div className="md:hidden divide-y divide-slate-800/80">
+          <div className="md:hidden divide-y divide-slate-200">
             {material.remnants.map((r) => (
               <div key={r.id} className="p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -181,44 +181,44 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
                     type="text"
                     value={r.label || ''}
                     onChange={(e) => updateRemnant(r.id, { label: e.target.value })}
-                    className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-white outline-none"
+                    className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none"
                   />
-                  <span className="font-mono text-xs text-emerald-400 shrink-0">
+                  <span className="font-mono text-xs text-emerald-600 shrink-0">
                     {formatArea((r.length * r.width * r.qty) / 1_000_000, unit)}
                   </span>
                   <button
                     type="button"
                     onClick={() => deleteRemnant(r.id)}
-                    className="p-2 rounded-lg bg-slate-950 border border-slate-800 text-rose-400"
+                    className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-rose-600"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label className="block text-[10px] text-slate-400">Comp. ({uLabel})</label>
+                    <label className="block text-[10px] text-slate-500">Comp. ({uLabel})</label>
                     <input
                       type="number"
                       value={Math.round(fromMm(r.length, unit) * 100) / 100}
                       onChange={(e) =>
                         updateRemnant(r.id, { length: parseDimensionToMm(e.target.value, unit) })
                       }
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-sm font-mono text-white"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-sm font-mono text-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400">Larg. ({uLabel})</label>
+                    <label className="block text-[10px] text-slate-500">Larg. ({uLabel})</label>
                     <input
                       type="number"
                       value={Math.round(fromMm(r.width, unit) * 100) / 100}
                       onChange={(e) =>
                         updateRemnant(r.id, { width: parseDimensionToMm(e.target.value, unit) })
                       }
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-sm font-mono text-white"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-sm font-mono text-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400">Qtd</label>
+                    <label className="block text-[10px] text-slate-500">Qtd</label>
                     <input
                       type="number"
                       min={1}
@@ -226,7 +226,7 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
                       onChange={(e) =>
                         updateRemnant(r.id, { qty: Math.max(1, parseInt(e.target.value, 10) || 1) })
                       }
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-sm font-mono text-white text-center"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-sm font-mono text-slate-900 text-center"
                     />
                   </div>
                 </div>
@@ -242,7 +242,7 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
           {/* Desktop Table */}
           <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs text-left">
-            <thead className="bg-slate-950 text-slate-400 uppercase text-[11px] border-b border-slate-800">
+            <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] border-b border-slate-200">
               <tr>
                 <th className="px-3 py-2.5">#</th>
                 <th className="px-3 py-2.5">Comp. ({uLabel})</th>
@@ -254,10 +254,10 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
                 <th className="px-3 py-2.5 text-right">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody className="divide-y divide-slate-200">
               {material.remnants.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-800/40">
-                  <td className="px-3 py-2 font-mono text-slate-400">{r.id}</td>
+                <tr key={r.id} className="hover:bg-slate-100/70">
+                  <td className="px-3 py-2 font-mono text-slate-500">{r.id}</td>
                   <td className="px-3 py-1.5">
                     <input
                       type="number"
@@ -265,7 +265,7 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
                       onChange={(e) =>
                         updateRemnant(r.id, { length: parseDimensionToMm(e.target.value, unit) })
                       }
-                      className="w-24 bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono text-white"
+                      className="w-24 bg-slate-50 border border-slate-200 rounded px-2 py-1 font-mono text-slate-900"
                     />
                   </td>
                   <td className="px-3 py-1.5">
@@ -275,7 +275,7 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
                       onChange={(e) =>
                         updateRemnant(r.id, { width: parseDimensionToMm(e.target.value, unit) })
                       }
-                      className="w-24 bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono text-white"
+                      className="w-24 bg-slate-50 border border-slate-200 rounded px-2 py-1 font-mono text-slate-900"
                     />
                   </td>
                   <td className="px-3 py-1.5">
@@ -286,13 +286,13 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
                       onChange={(e) =>
                         updateRemnant(r.id, { qty: Math.max(1, parseInt(e.target.value, 10) || 1) })
                       }
-                      className="w-16 bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono text-white text-center"
+                      className="w-16 bg-slate-50 border border-slate-200 rounded px-2 py-1 font-mono text-slate-900 text-center"
                     />
                   </td>
-                  <td className="px-3 py-1.5 font-mono text-slate-400">
+                  <td className="px-3 py-1.5 font-mono text-slate-500">
                     {formatDim(r.margins.margin, unit, true)}
                   </td>
-                  <td className="px-3 py-1.5 font-mono text-emerald-400">
+                  <td className="px-3 py-1.5 font-mono text-emerald-600">
                     {formatArea((r.length * r.width * r.qty) / 1_000_000, unit)}
                   </td>
                   <td className="px-3 py-1.5">
@@ -300,14 +300,14 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
                       type="text"
                       value={r.label || ''}
                       onChange={(e) => updateRemnant(r.id, { label: e.target.value })}
-                      className="w-full bg-transparent border border-transparent hover:border-slate-700 focus:border-emerald-500 rounded px-2 py-1 text-slate-200 outline-none"
+                      className="w-full bg-transparent border border-transparent hover:border-slate-300 focus:border-emerald-500 rounded px-2 py-1 text-slate-800 outline-none"
                     />
                   </td>
                   <td className="px-3 py-1.5 text-right">
                     <button
                       type="button"
                       onClick={() => deleteRemnant(r.id)}
-                      className="p-1.5 text-slate-400 hover:text-rose-400"
+                      className="p-1.5 text-slate-500 hover:text-rose-600"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -329,14 +329,14 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
 
       {/* Right: Offcut Thresholds & Generated Usable Offcuts */}
       <div className="lg:col-span-4 space-y-4">
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-white">Critério de Sobra Reaproveitável</h3>
-          <p className="text-xs text-slate-400">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900">Critério de Sobra Reaproveitável</h3>
+          <p className="text-xs text-slate-500">
             Define o tamanho mínimo para que uma sobra do plano de corte seja classificada como retalho útil (e não refugo).
           </p>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Comp. Mín ({uLabel})</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Comp. Mín ({uLabel})</label>
               <input
                 type="number"
                 value={Math.round(fromMm(material.minOffcutLength, unit) * 10) / 10}
@@ -346,11 +346,11 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
                     minOffcutLength: Math.max(0, parseDimensionToMm(e.target.value, unit)),
                   })
                 }
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900"
               />
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Larg. Mín ({uLabel})</label>
+              <label className="block text-[11px] text-slate-500 mb-1">Larg. Mín ({uLabel})</label>
               <input
                 type="number"
                 value={Math.round(fromMm(material.minOffcutWidth, unit) * 10) / 10}
@@ -360,12 +360,12 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
                     minOffcutWidth: Math.max(0, parseDimensionToMm(e.target.value, unit)),
                   })
                 }
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900"
               />
             </div>
           </div>
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Área Mínima (m²)</label>
+            <label className="block text-[11px] text-slate-500 mb-1">Área Mínima (m²)</label>
             <input
               type="number"
               step="0.05"
@@ -376,20 +376,20 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
                   minOffcutAreaSqM: Math.max(0, parseFloat(e.target.value) || 0),
                 })
               }
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900"
             />
           </div>
           <button
             type="button"
             onClick={onOptimize}
-            className="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+            className="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs cursor-pointer"
           >
             Recalcular com Retalhos
           </button>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-white">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900">
             Sobras Úteis do Último Cálculo ({usableOffcuts.length})
           </h3>
           {usableOffcuts.length === 0 ? (
@@ -401,10 +401,10 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
               {usableOffcuts.map((o) => (
                 <div
                   key={o.id}
-                  className="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs"
+                  className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs"
                 >
                   <div>
-                    <div className="font-mono text-emerald-400 font-semibold">
+                    <div className="font-mono text-emerald-600 font-semibold">
                       {formatDim(o.length, unit)} × {formatDim(o.width, unit, true)}
                     </div>
                     <div className="text-[11px] text-slate-500">
@@ -420,7 +420,7 @@ export const RemnantsPanel: React.FC<RemnantsPanelProps> = ({
                         `Sobra Chapa #${o.sheetIndex}`
                       )
                     }
-                    className="px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 inline-flex items-center gap-1"
+                    className="px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 border border-emerald-500/30 inline-flex items-center gap-1"
                   >
                     <ArrowDownToLine className="w-3 h-3" /> Salvar
                   </button>

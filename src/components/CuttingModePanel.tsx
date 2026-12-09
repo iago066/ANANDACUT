@@ -28,7 +28,7 @@ export const CuttingModePanel: React.FC<CuttingModePanelProps> = ({
 
   if (!result || result.sheets.length === 0) {
     return (
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-12 text-center text-slate-400">
+      <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-slate-500">
         Calcule o plano de corte primeiro para usar o Modo Corte na marcenaria.
       </div>
     );
@@ -68,18 +68,18 @@ export const CuttingModePanel: React.FC<CuttingModePanelProps> = ({
   return (
     <div className="space-y-4">
       {/* Global Progress Bar */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1 flex-1 min-w-[260px]">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-white flex items-center gap-2">
-              <Scissors className="w-4 h-4 text-emerald-400" />
+            <span className="font-bold text-slate-900 flex items-center gap-2">
+              <Scissors className="w-4 h-4 text-emerald-600" />
               Modo Corte (Chão de Fábrica) — {material.name}
             </span>
-            <span className="font-mono text-emerald-400 font-bold">
+            <span className="font-mono text-emerald-600 font-bold">
               {totalCutAll} / {totalPartsAll} peças ({overallPct.toFixed(0)}%)
             </span>
           </div>
-          <div className="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+          <div className="w-full h-2.5 bg-slate-50 rounded-full overflow-hidden border border-slate-200">
             <div
               className="h-full bg-emerald-500 transition-all duration-300"
               style={{ width: `${overallPct}%` }}
@@ -98,7 +98,7 @@ export const CuttingModePanel: React.FC<CuttingModePanelProps> = ({
           <button
             type="button"
             onClick={() => setAllOnSheet(false)}
-            className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Limpar
           </button>
@@ -119,10 +119,10 @@ export const CuttingModePanel: React.FC<CuttingModePanelProps> = ({
                   onClick={() => setSheetIdx(idx)}
                   className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
                     idx === safeIdx
-                      ? 'bg-amber-500 text-slate-950 border-amber-400'
+                      ? 'bg-amber-500 text-white border-amber-400'
                       : allDone
-                        ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
-                        : 'bg-slate-900 border-slate-800 text-slate-300'
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                        : 'bg-white border-slate-200 text-slate-700'
                   }`}
                 >
                   #{s.index} ({done}/{s.parts.length})
@@ -131,8 +131,8 @@ export const CuttingModePanel: React.FC<CuttingModePanelProps> = ({
             })}
           </div>
 
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1.5 max-h-[420px] xl:max-h-[520px] overflow-auto">
-            <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-2">
+          <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-1.5 max-h-[420px] xl:max-h-[520px] overflow-auto">
+            <div className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold mb-2">
               Toque na peça no mapa ou na lista para marcar como cortada
             </div>
             {sheet.parts.map((p) => (
@@ -142,8 +142,8 @@ export const CuttingModePanel: React.FC<CuttingModePanelProps> = ({
                 onClick={() => togglePart(p.uid)}
                 className={`w-full text-left px-3 py-2.5 sm:py-2 rounded-lg border text-xs flex items-center justify-between transition cursor-pointer ${
                   p.cutDone
-                    ? 'bg-emerald-950/50 border-emerald-700/60 text-emerald-200 line-through opacity-80'
-                    : 'bg-slate-950 border-slate-800 text-slate-200 hover:border-amber-500/50'
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800 line-through opacity-80'
+                    : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-amber-500/50'
                 }`}
               >
                 <div className="flex items-center gap-2">

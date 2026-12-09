@@ -1,13 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import type { DimensionUnit, Material2D, MaterialCutResult } from '../types/models';
+import type {
+  DimensionUnit,
+  Material2D,
+  MaterialCutResult,
+  PricingCatalog,
+  ProjectHardwareUsage,
+} from '../types/models';
 import {
-  aiProposalToMaterials,
-  analyzeFurnitureImage,
+  aiFurnitureToProjectItems,
+  analyzeFurnitureFile,
   checkServerAiHealth,
-  type AiFurnitureAnalysis,
+  type AiProjectAnalysis,
 } from '../services/aiVision';
 import { optimizeMaterial2D } from '../engine/cutter2d';
-import { formatArea, formatDim, formatLinearLength } from '../utils/units';
+import { computeMaterialCost, formatBRL } from '../engine/pricing';
+import { formatDim } from '../utils/units';
 import {
   Sparkles,
   Camera,
@@ -20,25 +27,40 @@ import {
   ArrowRight,
   KeyRound,
   Info,
+  FileText,
+  Building2,
+  Wrench,
 } from 'lucide-react';
 
 interface AiVisionPanelProps {
   activeMaterial: Material2D;
+  catalog: PricingCatalog;
   unit: DimensionUnit;
-  onApplyMaterials: (
+  onApplyProject: (
     materials: Material2D[],
     results: Record<string, MaterialCutResult>,
+    hardware: ProjectHardwareUsage[],
     mode: 'replace' | 'append',
-    furnitureTitle?: string
+    projectTitle?: string
   ) => void;
+}
+
+interface EditableFurnitureGroup {
+  id: string;
+  roomName: string;
+  furnitureName: string;
+  overallDimensions: { widthMm: number; heightMm: number; depthMm: number };
+  materials: Material2D[];
+  hardware: ProjectHardwareUsage[];
 }
 
 const LOCAL_KEY_STORAGE = 'anandacut_local_gemini_key';
 
 export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
   activeMaterial,
+  catalog,
   unit,
-  onApplyMaterials,
+  onApplyProject,
 }) => {
   const [serverAiReady, setServerAiReady] = useState<boolean | null>(null);
   const [localApiKey, setLocalApiKey] = useState(() => {
@@ -52,6 +74,8 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
 
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isPdfFile, setIsPdfFile] = useState(false);
+
   const [materialName, setMaterialName] = useState(activeMaterial.name || 'MDF Branco TX');
   const [thickness, setThickness] = useState(activeMaterial.thickness || 18);
   const [backMaterialName, setBackMaterialName] = useState('HDF Fundo');
@@ -65,8 +89,8 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [analysis, setAnalysis] = useState<AiFurnitureAnalysis | null>(null);
-  const [editableMaterials, setEditableMaterials] = useState<Material2D[]>([]);
+  const [analysis, setAnalysis] = useState<AiProjectAnalysis | null>(null);
+  const [groups, setGroups] = useState<EditableFurnitureGroup[]>([]);
 
   useEffect(() => {
     checkServerAiHealth().then(setServerAiReady);
@@ -80,13 +104,17 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
 
   const handleSelectFile = (f?: File | null) => {
     if (!f) return;
-    if (!f.type.startsWith('image/')) {
-      setError('Selecione um arquivo de imagem (JPG, PNG ou WEBP).');
+    const isPdf =
+      f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+    const isImg = f.type.startsWith('image/');
+    if (!isPdf && !isImg) {
+      setError('Selecione uma imagem (JPG, PNG, WEBP) ou um arquivo PDF (.pdf).');
       return;
     }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(f);
-    setPreviewUrl(URL.createObjectURL(f));
+    setIsPdfFile(isPdf);
+    setPreviewUrl(isImg ? URL.createObjectURL(f) : null);
     setError(null);
   };
 
@@ -97,7 +125,7 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
 
   const handleAnalyze = async () => {
     if (!file) {
-      setError('Envie uma foto ou desenho técnico primeiro.');
+      setError('Envie uma imagem ou PDF do projeto primeiro.');
       return;
     }
     setLoading(true);
@@ -110,7 +138,7 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
           // ignore
         }
       }
-      const res = await analyzeFurnitureImage({
+      const res = await analyzeFurnitureFile({
         file,
         materialName: materialName.trim() || 'MDF',
         backMaterialName: backMaterialName.trim() || 'HDF Fundo',
@@ -125,152 +153,258 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
         localApiKey: localApiKey.trim() || undefined,
       });
       setAnalysis(res);
-      setEditableMaterials(
-        aiProposalToMaterials(
-          res,
-          sheetLength,
-          sheetWidth,
-          activeMaterial.blade
-        )
-      );
+
+      const built: EditableFurnitureGroup[] = [];
+      for (const room of res.rooms) {
+        for (const furn of room.furnitures) {
+          const { materials, hardware } = aiFurnitureToProjectItems(
+            room.name,
+            furn,
+            sheetLength,
+            sheetWidth,
+            activeMaterial.blade,
+            catalog
+          );
+          built.push({
+            id: furn.id,
+            roomName: room.name,
+            furnitureName: furn.name,
+            overallDimensions: furn.overallDimensions,
+            materials,
+            hardware,
+          });
+        }
+      }
+      setGroups(built);
     } catch (err) {
-      setError((err as Error).message || 'Falha ao analisar a imagem.');
+      setError((err as Error).message || 'Falha ao analisar o arquivo.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Live 2D cutting simulation for every detected material!
-  const previewResults = useMemo(() => {
-    const map: Record<string, MaterialCutResult> = {};
-    for (const mat of editableMaterials) {
-      map[mat.id] = optimizeMaterial2D(mat, 1);
+  // Live 2D cutting + pricing computation per furniture!
+  const computed = useMemo(() => {
+    const resultsByMat: Record<string, MaterialCutResult> = {};
+    const costByMat: Record<string, ReturnType<typeof computeMaterialCost>> = {};
+    for (const g of groups) {
+      for (const m of g.materials) {
+        const res = optimizeMaterial2D(m, 1);
+        resultsByMat[m.id] = res;
+        costByMat[m.id] = computeMaterialCost(m, res, catalog);
+      }
     }
-    return map;
-  }, [editableMaterials]);
+    return { resultsByMat, costByMat };
+  }, [groups, catalog]);
 
-  const totalSheetsAll = useMemo(
-    () =>
-      Object.values(previewResults).reduce((acc, r) => acc + r.stats.sheetsCount, 0),
-    [previewResults]
-  );
+  // Group furnitures by roomName
+  const roomsGrouped = useMemo(() => {
+    const map = new Map<string, EditableFurnitureGroup[]>();
+    for (const g of groups) {
+      const arr = map.get(g.roomName) ?? [];
+      arr.push(g);
+      map.set(g.roomName, arr);
+    }
+    return Array.from(map.entries()).map(([roomName, furnitures]) => ({
+      roomName,
+      furnitures,
+    }));
+  }, [groups]);
 
-  const totalPartsAll = useMemo(
-    () =>
-      editableMaterials.reduce(
-        (acc, m) => acc + m.parts.reduce((p, x) => p + x.qty, 0),
-        0
-      ),
-    [editableMaterials]
-  );
+  const totals = useMemo(() => {
+    let sheets = 0;
+    let edgingMeters = 0;
+    let edgingRolls = 0;
+    let mdfCost = 0;
+    let edgingCost = 0;
+    let hwCost = 0;
 
-  const updateProposedMaterial = (
+    for (const g of groups) {
+      for (const m of g.materials) {
+        const c = computed.costByMat[m.id];
+        if (!c) continue;
+        sheets += c.sheetsCount;
+        edgingMeters += c.totalMetersEdging;
+        edgingRolls += c.totalRollsEdging;
+        mdfCost += c.mdfCost;
+        edgingCost += c.edgingCost;
+      }
+      for (const hw of g.hardware) {
+        hwCost += hw.qty * hw.unitPrice;
+      }
+    }
+    return {
+      sheets,
+      edgingMeters,
+      edgingRolls,
+      mdfCost,
+      edgingCost,
+      hwCost,
+      grandTotal: mdfCost + edgingCost + hwCost,
+    };
+  }, [groups, computed]);
+
+  const updateMat = (
+    groupId: string,
     matId: string,
-    patch: Partial<Pick<Material2D, 'name' | 'thickness' | 'sheetLength' | 'sheetWidth'>>
+    patch: Partial<Pick<Material2D, 'name' | 'thickness' | 'sheetLength' | 'sheetWidth' | 'pricePerSheet'>>
   ) => {
-    setEditableMaterials((prev) =>
-      prev.map((m) => (m.id === matId ? { ...m, ...patch } : m))
-    );
-  };
-
-  const updateProposedPart = (
-    matId: string,
-    partId: number,
-    patch: { length?: number; width?: number; qty?: number; name?: string }
-  ) => {
-    setEditableMaterials((prev) =>
-      prev.map((m) =>
-        m.id !== matId
-          ? m
+    setGroups((prev) =>
+      prev.map((g) =>
+        g.id !== groupId
+          ? g
           : {
-              ...m,
-              parts: m.parts.map((p) => (p.id === partId ? { ...p, ...patch } : p)),
+              ...g,
+              materials: g.materials.map((m) => (m.id === matId ? { ...m, ...patch } : m)),
             }
       )
     );
   };
 
-  const removeProposedPart = (matId: string, partId: number) => {
-    setEditableMaterials((prev) =>
-      prev
-        .map((m) =>
-          m.id !== matId ? m : { ...m, parts: m.parts.filter((p) => p.id !== partId) }
-        )
-        .filter((m) => m.parts.length > 0)
+  const updatePart = (
+    groupId: string,
+    matId: string,
+    partId: number,
+    patch: { length?: number; width?: number; qty?: number; name?: string }
+  ) => {
+    setGroups((prev) =>
+      prev.map((g) =>
+        g.id !== groupId
+          ? g
+          : {
+              ...g,
+              materials: g.materials.map((m) =>
+                m.id !== matId
+                  ? m
+                  : {
+                      ...m,
+                      parts: m.parts.map((p) => (p.id === partId ? { ...p, ...patch } : p)),
+                    }
+              ),
+            }
+      )
     );
   };
 
-  const confidenceBadge = (c: AiFurnitureAnalysis['confidence']) => {
+  const removePart = (groupId: string, matId: string, partId: number) => {
+    setGroups((prev) =>
+      prev
+        .map((g) =>
+          g.id !== groupId
+            ? g
+            : {
+                ...g,
+                materials: g.materials
+                  .map((m) =>
+                    m.id !== matId
+                      ? m
+                      : { ...m, parts: m.parts.filter((p) => p.id !== partId) }
+                  )
+                  .filter((m) => m.parts.length > 0),
+              }
+        )
+        .filter((g) => g.materials.length > 0)
+    );
+  };
+
+  const applySubset = (subset: EditableFurnitureGroup[], mode: 'replace' | 'append', title?: string) => {
+    const mats = subset.flatMap((g) => g.materials);
+    const hw = subset.flatMap((g) => g.hardware);
+    const res: Record<string, MaterialCutResult> = {};
+    for (const m of mats) {
+      if (computed.resultsByMat[m.id]) res[m.id] = computed.resultsByMat[m.id];
+    }
+    onApplyProject(mats, res, hw, mode, title);
+  };
+
+  const confidenceBadge = (c: AiProjectAnalysis['confidence']) => {
     if (c === 'high') {
       return (
-        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-          Cotas lidas da imagem
+        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+          Cotas lidas do arquivo
         </span>
       );
     }
     if (c === 'medium') {
       return (
-        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
           Parcialmente cotado
         </span>
       );
     }
     return (
-      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40">
-        Medidas estimadas (revise abaixo)
+      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+        Medidas estimadas (editáveis)
       </span>
     );
   };
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-      {/* LEFT: Upload + Hints */}
+      {/* LEFT: Upload (Image or PDF) + Editable Materials */}
       <div className="xl:col-span-5 space-y-4">
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-4 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-400" />
-              IA: Imagem → Plano de Corte MDF
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-500" />
+              IA: Imagem ou PDF → Ambientes & Corte
             </h2>
             {serverAiReady === true ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <CheckCircle2 className="w-3 h-3" /> IA Conectada
               </span>
             ) : serverAiReady === false ? (
               <button
                 type="button"
                 onClick={() => setShowKeyBox((v) => !v)}
-                className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 border border-slate-700 cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-amber-700 border border-slate-200 cursor-pointer"
               >
                 <KeyRound className="w-3 h-3" /> Chave Local
               </button>
             ) : null}
           </div>
 
-          <p className="text-xs text-slate-400">
-            Envie uma foto do móvel, croqui no papel ou print do SketchUp/Promob/AutoCAD. A IA
-            desmembra as peças e calcula na hora <strong className="text-slate-200">quantas folhas de MDF</strong> serão usadas.
+          <p className="text-xs text-slate-600">
+            Envie uma <strong>foto</strong>, <strong>print 3D</strong> ou <strong>PDF de projeto</strong> (Promob, SketchUp, AutoCAD). A IA lê por <strong>ambiente</strong>, separa cada <strong>móvel</strong> e calcula folhas de MDF, metros/rolos de fita de borda e orçamento!
           </p>
 
-          {/* Dropzone / Camera Upload */}
+          {/* Dropzone for Image + PDF */}
           <div
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
-            className="relative border-2 border-dashed border-slate-700 hover:border-amber-500/60 rounded-xl bg-slate-950 p-4 text-center transition"
+            className="relative border-2 border-dashed border-slate-300 hover:border-amber-500 rounded-xl bg-slate-50 p-4 text-center transition"
           >
-            {previewUrl ? (
+            {file ? (
               <div className="space-y-3">
-                <img
-                  src={previewUrl}
-                  alt="Prévia enviada"
-                  className="max-h-60 mx-auto rounded-lg object-contain border border-slate-800"
-                />
+                {isPdfFile ? (
+                  <div className="py-4 px-3 bg-white border border-slate-200 rounded-xl inline-flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center">
+                      <FileText className="w-6 h-6 text-rose-600" />
+                    </div>
+                    <div className="text-left">
+                      <div className="text-xs font-bold text-slate-900 max-w-[220px] truncate">
+                        {file.name}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        PDF • {(file.size / 1024 / 1024).toFixed(2)} MB — leitura multi-ambiente
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  previewUrl && (
+                    <img
+                      src={previewUrl}
+                      alt="Prévia enviada"
+                      className="max-h-56 mx-auto rounded-lg object-contain border border-slate-200 bg-white"
+                    />
+                  )
+                )}
                 <div className="flex items-center justify-center gap-2">
-                  <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 inline-flex items-center gap-1.5">
-                    <Upload className="w-3.5 h-3.5 text-amber-400" /> Trocar Imagem
+                  <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-xs text-slate-700 border border-slate-300 inline-flex items-center gap-1.5 font-medium">
+                    <Upload className="w-3.5 h-3.5 text-amber-600" /> Trocar Arquivo
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/*,application/pdf,.pdf"
                       onChange={(e) => handleSelectFile(e.target.files?.[0])}
                       className="hidden"
                     />
@@ -279,36 +413,37 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
                     type="button"
                     onClick={() => {
                       setFile(null);
+                      setIsPdfFile(false);
                       if (previewUrl) URL.revokeObjectURL(previewUrl);
                       setPreviewUrl(null);
                       setAnalysis(null);
-                      setEditableMaterials([]);
+                      setGroups([]);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-rose-950/60 text-xs text-rose-400 border border-slate-800 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-xs text-rose-600 border border-slate-300 cursor-pointer"
                   >
                     Remover
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="py-6 space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto">
-                  <Camera className="w-6 h-6 text-amber-400" />
+              <div className="py-5 space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto">
+                  <Camera className="w-6 h-6 text-amber-600" />
                 </div>
                 <div className="space-y-1">
-                  <div className="text-sm font-semibold text-white">
-                    Arraste uma imagem ou toque para escolher
+                  <div className="text-sm font-semibold text-slate-900">
+                    Arraste uma Imagem ou PDF aqui
                   </div>
                   <div className="text-[11px] text-slate-500">
-                    JPG, PNG ou WEBP • Foto do celular, croqui ou projeto 3D
+                    JPG, PNG, WEBP ou PDF (projetos completos com vários ambientes)
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                  <label className="cursor-pointer px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5">
-                    <Upload className="w-4 h-4" /> Selecionar / Câmera
+                <div className="pt-1">
+                  <label className="cursor-pointer px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-xs">
+                    <Upload className="w-4 h-4" /> Escolher Imagem / PDF
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/*,application/pdf,.pdf"
                       onChange={(e) => handleSelectFile(e.target.files?.[0])}
                       className="hidden"
                     />
@@ -318,71 +453,63 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
             )}
           </div>
 
-          {/* Optional External Dimensions & Material Specs */}
+          {/* Editable Materials & Dimensions */}
           <div className="space-y-3 pt-1">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Referências Opcionais (melhora a precisão em fotos sem cota)
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Materiais & Referências (editáveis)
             </div>
+
             <div className="grid grid-cols-3 gap-2 text-xs">
               <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Largura Total (mm)</label>
+                <label className="block text-[10px] text-slate-500 mb-1">Largura Total (mm)</label>
                 <input
                   type="number"
-                  placeholder="Ex: 1800"
+                  placeholder="Opcional"
                   value={knownW}
                   onChange={(e) => setKnownW(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 font-mono text-white"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono text-slate-900"
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Altura Total (mm)</label>
+                <label className="block text-[10px] text-slate-500 mb-1">Altura Total (mm)</label>
                 <input
                   type="number"
-                  placeholder="Ex: 2200"
+                  placeholder="Opcional"
                   value={knownH}
                   onChange={(e) => setKnownH(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 font-mono text-white"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono text-slate-900"
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Profundidade (mm)</label>
+                <label className="block text-[10px] text-slate-500 mb-1">Profundidade (mm)</label>
                 <input
                   type="number"
-                  placeholder="Ex: 550"
+                  placeholder="Opcional"
                   value={knownD}
                   onChange={(e) => setKnownD(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 font-mono text-white"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono text-slate-900"
                 />
               </div>
             </div>
 
-            {/* Editable Main Material & Thickness */}
             <div className="grid grid-cols-12 gap-2 text-xs">
               <div className="col-span-8">
-                <label className="block text-[10px] text-slate-400 mb-1">
-                  Material Principal (editável)
-                </label>
+                <label className="block text-[10px] text-slate-500 mb-1">Material Principal</label>
                 <input
                   type="text"
                   list="ai-main-materials"
                   value={materialName}
                   onChange={(e) => setMaterialName(e.target.value)}
-                  placeholder="Ex: MDF Branco, MDP Freijó, Compensado..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-900"
                 />
                 <datalist id="ai-main-materials">
-                  <option value="MDF Branco TX" />
-                  <option value="MDF Amadeirado" />
-                  <option value="MDF Cru" />
-                  <option value="MDF Ultra (Naval)" />
-                  <option value="MDP" />
-                  <option value="Compensado Naval" />
-                  <option value="OSB" />
-                  <option value="Acrílico / Vidro" />
+                  {catalog.mdf.map((m) => (
+                    <option key={m.id} value={m.name} />
+                  ))}
                 </datalist>
               </div>
               <div className="col-span-4">
-                <label className="block text-[10px] text-slate-400 mb-1">Espess. (mm)</label>
+                <label className="block text-[10px] text-slate-500 mb-1">Espess. (mm)</label>
                 <input
                   type="number"
                   list="ai-main-thick"
@@ -390,7 +517,7 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
                   step="0.5"
                   value={thickness}
                   onChange={(e) => setThickness(Math.max(1, parseFloat(e.target.value) || 0))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 font-mono text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono text-slate-900"
                 />
                 <datalist id="ai-main-thick">
                   {[6, 9, 12, 15, 16, 18, 20, 22, 25, 30, 36].map((v) => (
@@ -400,52 +527,34 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
               </div>
             </div>
 
-            {/* Editable Back Material & Thickness */}
             <div className="grid grid-cols-12 gap-2 text-xs">
               <div className="col-span-8">
-                <label className="block text-[10px] text-slate-400 mb-1">
+                <label className="block text-[10px] text-slate-500 mb-1">
                   Material de Fundo (0 mm = sem fundo)
                 </label>
                 <input
                   type="text"
-                  list="ai-back-materials"
                   value={backMaterialName}
                   onChange={(e) => setBackMaterialName(e.target.value)}
-                  placeholder="Ex: HDF Branco, MDF Cru..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-900"
                 />
-                <datalist id="ai-back-materials">
-                  <option value="HDF Branco" />
-                  <option value="HDF Cru" />
-                  <option value="MDF Fundo" />
-                  <option value="Compensado" />
-                </datalist>
               </div>
               <div className="col-span-4">
-                <label className="block text-[10px] text-slate-400 mb-1">Fundo (mm)</label>
+                <label className="block text-[10px] text-slate-500 mb-1">Fundo (mm)</label>
                 <input
                   type="number"
-                  list="ai-back-thick"
                   min={0}
                   step="0.5"
                   value={backThickness}
                   onChange={(e) => setBackThickness(Math.max(0, parseFloat(e.target.value) || 0))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 font-mono text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono text-slate-900"
                 />
-                <datalist id="ai-back-thick">
-                  {[0, 3, 4, 6, 9, 12, 15, 18].map((v) => (
-                    <option key={v} value={v} />
-                  ))}
-                </datalist>
               </div>
             </div>
 
-            {/* Editable Sheet Dimensions */}
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
-                <label className="block text-[10px] text-slate-400 mb-1">
-                  Comp. da Chapa (mm)
-                </label>
+                <label className="block text-[10px] text-slate-500 mb-1">Comp. Chapa (mm)</label>
                 <input
                   type="number"
                   min={100}
@@ -453,13 +562,11 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
                   onChange={(e) =>
                     setSheetLength(Math.max(100, parseFloat(e.target.value) || 2750))
                   }
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 font-mono text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono text-slate-900"
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-slate-400 mb-1">
-                  Larg. da Chapa (mm)
-                </label>
+                <label className="block text-[10px] text-slate-500 mb-1">Larg. Chapa (mm)</label>
                 <input
                   type="number"
                   min={100}
@@ -467,28 +574,27 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
                   onChange={(e) =>
                     setSheetWidth(Math.max(100, parseFloat(e.target.value) || 1850))
                   }
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 font-mono text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono text-slate-900"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">
+              <label className="block text-[10px] text-slate-500 mb-1">
                 Observações para a IA (opcional)
               </label>
               <input
                 type="text"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Ex: 3 portas, 4 gavetas internas, MDF amadeirado..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                placeholder="Ex: separar Cozinha e Lavanderia, considerar puxador perfil..."
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900"
               />
             </div>
 
-            {/* Optional Local Key Box (only if testing locally without Cloudflare Secret) */}
             {(showKeyBox || (serverAiReady === false && !localApiKey)) && (
-              <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-1.5">
-                <label className="block text-[11px] text-amber-300 font-medium">
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1.5">
+                <label className="block text-[11px] text-amber-900 font-semibold">
                   Chave Gemini local (apenas para teste fora do Cloudflare)
                 </label>
                 <input
@@ -496,18 +602,15 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
                   value={localApiKey}
                   onChange={(e) => setLocalApiKey(e.target.value)}
                   placeholder="AIza..."
-                  className="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-white"
+                  className="w-full bg-white border border-amber-300 rounded px-2.5 py-1.5 text-xs font-mono text-slate-900"
                 />
-                <p className="text-[10px] text-slate-500">
-                  No site publicado no Cloudflare, a Secret <code>GEMINI_API</code> é usada automaticamente.
-                </p>
               </div>
             )}
           </div>
 
           {error && (
-            <div className="bg-rose-950/60 border border-rose-700/60 rounded-xl p-3 text-xs text-rose-200 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-700 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
@@ -516,91 +619,98 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
             type="button"
             disabled={!file || loading}
             onClick={handleAnalyze}
-            className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-45 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer"
+            className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-45 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer"
           >
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Analisando imagem e calculando chapas...
+                Lendo ambientes, móveis e calculando chapas...
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                Calcular Folhas de MDF & Medidas
+                Analisar {isPdfFile ? 'PDF' : 'Imagem'} & Calcular Chapas
               </>
             )}
           </button>
         </div>
       </div>
 
-      {/* RIGHT: Live AI Analysis + Real 2D Sheet Count Breakdown */}
+      {/* RIGHT: Results Separated by Room -> Furniture */}
       <div className="xl:col-span-7 space-y-4">
-        {!analysis || editableMaterials.length === 0 ? (
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-10 text-center space-y-3 h-full flex flex-col items-center justify-center min-h-[360px]">
-            <Sparkles className="w-10 h-10 text-amber-400/70" />
-            <h3 className="text-base font-bold text-white">
-              Resultado da Análise & Quantidade de Chapas
+        {!analysis || groups.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3 flex flex-col items-center justify-center min-h-[380px] shadow-xs">
+            <Sparkles className="w-10 h-10 text-amber-500/80" />
+            <h3 className="text-base font-bold text-slate-900">
+              Leitura por Ambiente, Móvel, Chapas & Orçamento
             </h3>
-            <p className="text-xs text-slate-400 max-w-md">
-              Assim que você enviar uma imagem e clicar em{' '}
-              <strong className="text-amber-300">Calcular Folhas de MDF & Medidas</strong>, a IA vai
-              identificar cada peça do móvel e o motor 2D do AnandaCut PRO vai calcular exatamente
-              quantas chapas ({formatDim(activeMaterial.sheetLength, unit)}×
-              {formatDim(activeMaterial.sheetWidth, unit, true)}) serão necessárias.
+            <p className="text-xs text-slate-600 max-w-md">
+              Envie uma <strong>foto</strong> ou um <strong>PDF de projeto completo</strong>. O
+              AnandaCut PRO separa automaticamente por <strong>ambiente</strong>, informa{' '}
+              <strong>quantas folhas de MDF cada móvel pega</strong>, a fita de borda em{' '}
+              <strong>metros e rolos inteiros de 20m</strong>, e já calcula o custo proporcional na
+              última folha!
             </p>
           </div>
         ) : (
           <>
-            {/* Executive Summary Card */}
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            {/* Executive Multi-Room Summary */}
+            <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 shadow-xs">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-bold text-white">{analysis.furnitureName}</h3>
+                    <h3 className="text-base font-bold text-slate-900">
+                      {analysis.projectTitle}
+                    </h3>
                     {confidenceBadge(analysis.confidence)}
                   </div>
                   {analysis.summary && (
-                    <p className="text-xs text-slate-300 mt-1">{analysis.summary}</p>
+                    <p className="text-xs text-slate-600 mt-1">{analysis.summary}</p>
                   )}
                 </div>
-                {analysis.overallDimensions.widthMm > 0 && (
-                  <div className="text-right font-mono text-xs bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-amber-300">
-                    {analysis.overallDimensions.widthMm} × {analysis.overallDimensions.heightMm} ×{' '}
-                    {analysis.overallDimensions.depthMm} mm
-                    <div className="text-[10px] text-slate-500 font-sans">L × A × P</div>
+                <div className="text-right">
+                  <div className="text-[11px] text-slate-500">Orçamento Estimado</div>
+                  <div className="text-xl font-extrabold font-mono text-amber-700">
+                    {formatBRL(totals.grandTotal)}
                   </div>
-                )}
+                </div>
               </div>
 
-              {/* Headline Sheet Count Banner */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                <div className="bg-amber-500/10 border border-amber-500/40 rounded-xl p-3">
-                  <div className="text-[11px] text-amber-300 font-medium">Total de Chapas</div>
-                  <div className="text-2xl font-extrabold text-amber-400 font-mono">
-                    {totalSheetsAll}{' '}
-                    <span className="text-xs font-normal text-amber-200">
-                      {totalSheetsAll === 1 ? 'folha' : 'folhas'}
-                    </span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+                  <div className="text-[10px] text-amber-800">Ambientes / Móveis</div>
+                  <div className="text-lg font-extrabold font-mono text-amber-700">
+                    {roomsGrouped.length} / {groups.length}
                   </div>
                 </div>
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
-                  <div className="text-[11px] text-slate-400">Peças Extraídas</div>
-                  <div className="text-2xl font-extrabold text-white font-mono">
-                    {totalPartsAll}
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                  <div className="text-[10px] text-slate-500">Total Chapas MDF</div>
+                  <div className="text-lg font-extrabold font-mono text-slate-900">
+                    {totals.sheets} folha(s)
+                  </div>
+                  <div className="text-[10px] text-slate-500">{formatBRL(totals.mdfCost)}</div>
+                </div>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                  <div className="text-[10px] text-slate-500">Fita de Borda</div>
+                  <div className="text-lg font-extrabold font-mono text-slate-900">
+                    {totals.edgingMeters.toFixed(1)} m
+                  </div>
+                  <div className="text-[10px] text-rose-600 font-semibold">
+                    {totals.edgingRolls} rolo(s) • {formatBRL(totals.edgingCost)}
                   </div>
                 </div>
-                <div className="col-span-2 sm:col-span-1 bg-slate-950 border border-slate-800 rounded-xl p-3">
-                  <div className="text-[11px] text-slate-400">Materiais</div>
-                  <div className="text-2xl font-extrabold text-emerald-400 font-mono">
-                    {editableMaterials.length}
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                  <div className="text-[10px] text-slate-500">Ferragens</div>
+                  <div className="text-lg font-extrabold font-mono text-slate-900">
+                    {formatBRL(totals.hwCost)}
                   </div>
                 </div>
               </div>
 
               {analysis.assumptions.length > 0 && (
-                <div className="bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-[11px] text-slate-400 space-y-1">
-                  <div className="font-semibold text-slate-300 flex items-center gap-1">
-                    <Info className="w-3.5 h-3.5 text-sky-400" /> Premissas adotadas pela IA:
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-slate-600 space-y-1">
+                  <div className="font-semibold text-slate-800 flex items-center gap-1">
+                    <Info className="w-3.5 h-3.5 text-sky-600" /> Premissas da leitura:
                   </div>
                   <ul className="list-disc pl-4 space-y-0.5">
                     {analysis.assumptions.map((a, i) => (
@@ -610,192 +720,266 @@ export const AiVisionPanel: React.FC<AiVisionPanelProps> = ({
                 </div>
               )}
 
-              {/* Apply Actions */}
               <div className="flex flex-wrap gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() =>
-                    onApplyMaterials(
-                      editableMaterials,
-                      previewResults,
-                      'replace',
-                      analysis.furnitureName
-                    )
-                  }
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  onClick={() => applySubset(groups, 'replace', analysis.projectTitle)}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <ArrowRight className="w-4 h-4" /> Abrir no Plano de Corte (Substituir)
+                  <ArrowRight className="w-4 h-4" /> Abrir Projeto Completo no Plano de Corte
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    onApplyMaterials(
-                      editableMaterials,
-                      previewResults,
-                      'append',
-                      analysis.furnitureName
-                    )
-                  }
-                  className="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-xs border border-slate-700 cursor-pointer"
+                  onClick={() => applySubset(groups, 'append', analysis.projectTitle)}
+                  className="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs border border-slate-300 cursor-pointer"
                 >
                   Adicionar ao Pedido Atual
                 </button>
               </div>
             </div>
 
-            {/* Per-Material Sheet Breakdown & Editable Parts */}
-            {editableMaterials.map((mat) => {
-              const res = previewResults[mat.id];
-              const st = res?.stats;
-              return (
-                <div
-                  key={mat.id}
-                  className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden"
-                >
-                  <div className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
-                      <Layers className="w-4 h-4 text-amber-400 shrink-0" />
-                      <input
-                        type="text"
-                        value={mat.name}
-                        onChange={(e) =>
-                          updateProposedMaterial(mat.id, { name: e.target.value })
-                        }
-                        className="bg-slate-900 border border-slate-800 focus:border-amber-500 rounded px-2 py-1 text-xs font-bold text-white outline-none min-w-[140px]"
-                      />
-                      <label className="flex items-center gap-1 text-[11px] text-slate-400 font-mono">
-                        <input
-                          type="number"
-                          min={1}
-                          step="0.5"
-                          value={mat.thickness}
-                          onChange={(e) =>
-                            updateProposedMaterial(mat.id, {
-                              thickness: Math.max(1, parseFloat(e.target.value) || 1),
-                            })
-                          }
-                          className="w-12 bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-white text-right"
-                        />
-                        mm
-                      </label>
-                      <label className="flex items-center gap-1 text-[11px] text-slate-400 font-mono">
-                        Chapa:
-                        <input
-                          type="number"
-                          min={100}
-                          value={mat.sheetLength}
-                          onChange={(e) =>
-                            updateProposedMaterial(mat.id, {
-                              sheetLength: Math.max(100, parseFloat(e.target.value) || 2750),
-                            })
-                          }
-                          className="w-16 bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-white text-right"
-                        />
-                        ×
-                        <input
-                          type="number"
-                          min={100}
-                          value={mat.sheetWidth}
-                          onChange={(e) =>
-                            updateProposedMaterial(mat.id, {
-                              sheetWidth: Math.max(100, parseFloat(e.target.value) || 1850),
-                            })
-                          }
-                          className="w-16 bg-slate-900 border border-slate-800 rounded px-1.5 py-1 text-white text-right"
-                        />
-                      </label>
-                    </div>
-                    {st && (
-                      <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
-                        <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
-                          {st.sheetsCount} {st.sheetsCount === 1 ? 'chapa' : 'chapas'}
-                        </span>
-                        <span className="text-emerald-400">
-                          {st.utilizationPct.toFixed(1)}% aprov.
-                        </span>
-                        <span className="text-slate-400">
-                          {formatArea(st.partsCutAreaSqM, unit)}
-                        </span>
-                        {st.edgingSummary.length > 0 && (
-                          <span className="text-sky-300">
-                            Fita:{' '}
-                            {formatLinearLength(
-                              st.edgingSummary.reduce((a, e) => a + e.withOverhangLengthM, 0),
-                              unit
-                            )}
-                          </span>
+            {/* Rooms -> Furnitures Cards */}
+            {roomsGrouped.map(({ roomName, furnitures }) => (
+              <div
+                key={roomName}
+                className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs"
+              >
+                <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-amber-600" />
+                    <span className="text-sm font-bold text-slate-900">Ambiente: {roomName}</span>
+                    <span className="text-xs text-slate-500">
+                      ({furnitures.length} {furnitures.length === 1 ? 'móvel' : 'móveis'})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => applySubset(furnitures, 'replace', roomName)}
+                    className="text-[11px] px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 text-amber-700 border border-amber-300 font-semibold cursor-pointer"
+                  >
+                    Abrir só este ambiente
+                  </button>
+                </div>
+
+                <div className="divide-y divide-slate-200">
+                  {furnitures.map((furn) => {
+                    const fSheets = furn.materials.reduce(
+                      (a, m) => a + (computed.costByMat[m.id]?.sheetsCount ?? 0),
+                      0
+                    );
+                    const fMdfCost = furn.materials.reduce(
+                      (a, m) => a + (computed.costByMat[m.id]?.mdfCost ?? 0),
+                      0
+                    );
+                    const fEdgeMeters = furn.materials.reduce(
+                      (a, m) => a + (computed.costByMat[m.id]?.totalMetersEdging ?? 0),
+                      0
+                    );
+                    const fEdgeRolls = furn.materials.reduce(
+                      (a, m) => a + (computed.costByMat[m.id]?.totalRollsEdging ?? 0),
+                      0
+                    );
+                    const fEdgeCost = furn.materials.reduce(
+                      (a, m) => a + (computed.costByMat[m.id]?.edgingCost ?? 0),
+                      0
+                    );
+                    const fHwCost = furn.hardware.reduce((a, h) => a + h.qty * h.unitPrice, 0);
+
+                    return (
+                      <div key={furn.id} className="p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="text-sm font-bold text-slate-900">
+                              {furn.furnitureName}
+                            </div>
+                            <div className="text-xs text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
+                              {furn.overallDimensions.widthMm > 0 && (
+                                <span className="font-mono">
+                                  {furn.overallDimensions.widthMm}×{furn.overallDimensions.heightMm}×
+                                  {furn.overallDimensions.depthMm}mm
+                                </span>
+                              )}
+                              <span className="text-amber-700 font-semibold">
+                                {fSheets} folha(s) de MDF
+                              </span>
+                              <span>
+                                Fita: <strong>{fEdgeMeters.toFixed(1)} m</strong> ({fEdgeRolls}{' '}
+                                rolo(s))
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-extrabold text-sm text-slate-900">
+                              {formatBRL(fMdfCost + fEdgeCost + fHwCost)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => applySubset([furn], 'replace', furn.furnitureName)}
+                              className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer"
+                            >
+                              Cortar este móvel
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Editable Materials inside this Furniture */}
+                        {furn.materials.map((mat) => {
+                          const c = computed.costByMat[mat.id];
+                          return (
+                            <div
+                              key={mat.id}
+                              className="border border-slate-200 rounded-lg overflow-hidden bg-slate-50"
+                            >
+                              <div className="px-3 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Layers className="w-3.5 h-3.5 text-amber-500" />
+                                  <input
+                                    type="text"
+                                    value={mat.name}
+                                    onChange={(e) =>
+                                      updateMat(furn.id, mat.id, { name: e.target.value })
+                                    }
+                                    className="bg-slate-50 border border-slate-300 rounded px-2 py-0.5 font-bold text-slate-900 min-w-[130px]"
+                                  />
+                                  <input
+                                    type="number"
+                                    value={mat.thickness}
+                                    onChange={(e) =>
+                                      updateMat(furn.id, mat.id, {
+                                        thickness: Math.max(1, parseFloat(e.target.value) || 18),
+                                      })
+                                    }
+                                    className="w-12 bg-slate-50 border border-slate-300 rounded px-1 py-0.5 font-mono text-slate-900 text-right"
+                                  />
+                                  <span className="text-slate-500">mm</span>
+                                </div>
+                                {c && (
+                                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">
+                                      {c.sheetsCount} folha(s) ({c.billableSheetsEquivalent.toFixed(2)} cobráveis)
+                                    </span>
+                                    <span className="font-bold text-slate-900">
+                                      {formatBRL(c.mdfCost)}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Sheet proportional breakdown pills */}
+                              {c && c.sheetLines.length > 0 && (
+                                <div className="px-3 py-1.5 bg-amber-50/60 border-b border-slate-200 flex flex-wrap gap-1.5 text-[11px] font-mono">
+                                  {c.sheetLines.map((sl) => (
+                                    <span
+                                      key={sl.sheetIndex}
+                                      className="px-2 py-0.5 rounded bg-white border border-amber-200 text-slate-700"
+                                    >
+                                      Folha #{sl.sheetIndex}:{' '}
+                                      {sl.billableFraction < 0.999
+                                        ? `${sl.utilizationPct.toFixed(0)}% usada → ${formatBRL(sl.cost)}`
+                                        : `100% → ${formatBRL(sl.cost)}`}
+                                    </span>
+                                  ))}
+                                  {c.edgingLines.map((ed) => (
+                                    <span
+                                      key={ed.edgeTypeId}
+                                      className="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700"
+                                    >
+                                      Fita {ed.name}: {ed.totalMeters.toFixed(1)}m → {ed.rollsNeeded}{' '}
+                                      rolo(s) ({formatBRL(ed.totalCost)})
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+
+                              <div className="divide-y divide-slate-200 max-h-56 overflow-auto">
+                                {mat.parts.map((p) => (
+                                  <div
+                                    key={p.id}
+                                    className="px-3 py-1.5 flex flex-wrap items-center gap-2 text-xs bg-white"
+                                  >
+                                    <span
+                                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                                      style={{ backgroundColor: p.color }}
+                                    />
+                                    <input
+                                      type="text"
+                                      value={p.name}
+                                      onChange={(e) =>
+                                        updatePart(furn.id, mat.id, p.id, { name: e.target.value })
+                                      }
+                                      className="flex-1 min-w-[120px] bg-transparent border-b border-transparent focus:border-amber-500 text-slate-900 outline-none"
+                                    />
+                                    <div className="flex items-center gap-1 font-mono">
+                                      <input
+                                        type="number"
+                                        value={p.length}
+                                        onChange={(e) =>
+                                          updatePart(furn.id, mat.id, p.id, {
+                                            length: Math.max(10, parseFloat(e.target.value) || 10),
+                                          })
+                                        }
+                                        className="w-16 bg-slate-50 border border-slate-300 rounded px-1.5 py-0.5 text-slate-900 text-right"
+                                      />
+                                      <span className="text-slate-400">×</span>
+                                      <input
+                                        type="number"
+                                        value={p.width}
+                                        onChange={(e) =>
+                                          updatePart(furn.id, mat.id, p.id, {
+                                            width: Math.max(10, parseFloat(e.target.value) || 10),
+                                          })
+                                        }
+                                        className="w-16 bg-slate-50 border border-slate-300 rounded px-1.5 py-0.5 text-slate-900 text-right"
+                                      />
+                                      <span className="text-slate-400">×</span>
+                                      <input
+                                        type="number"
+                                        min={1}
+                                        value={p.qty}
+                                        onChange={(e) =>
+                                          updatePart(furn.id, mat.id, p.id, {
+                                            qty: Math.max(1, parseInt(e.target.value, 10) || 1),
+                                          })
+                                        }
+                                        className="w-12 bg-slate-50 border border-slate-300 rounded px-1 py-0.5 text-amber-700 font-bold text-center"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => removePart(furn.id, mat.id, p.id)}
+                                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        {/* Detected Hardware Chips */}
+                        {furn.hardware.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span className="text-slate-500 font-semibold flex items-center gap-1">
+                              <Wrench className="w-3 h-3 text-sky-600" /> Ferragens:
+                            </span>
+                            {furn.hardware.map((h) => (
+                              <span
+                                key={h.id}
+                                className="px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 font-medium"
+                              >
+                                {h.qty} {h.unit} {h.name} ({formatBRL(h.qty * h.unitPrice)})
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </div>
-                    )}
-                  </div>
-
-                  <div className="divide-y divide-slate-800/70 max-h-80 overflow-auto">
-                    {mat.parts.map((p) => (
-                      <div
-                        key={p.id}
-                        className="px-3 py-2 flex flex-wrap items-center gap-2 text-xs hover:bg-slate-800/30"
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: p.color }}
-                        />
-                        <input
-                          type="text"
-                          value={p.name}
-                          onChange={(e) =>
-                            updateProposedPart(mat.id, p.id, { name: e.target.value })
-                          }
-                          className="flex-1 min-w-[130px] bg-transparent border-b border-transparent focus:border-amber-500 text-slate-100 outline-none"
-                        />
-                        <div className="flex items-center gap-1.5 font-mono">
-                          <input
-                            type="number"
-                            value={p.length}
-                            onChange={(e) =>
-                              updateProposedPart(mat.id, p.id, {
-                                length: Math.max(10, parseFloat(e.target.value) || 10),
-                              })
-                            }
-                            className="w-16 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-white text-right"
-                          />
-                          <span className="text-slate-500">×</span>
-                          <input
-                            type="number"
-                            value={p.width}
-                            onChange={(e) =>
-                              updateProposedPart(mat.id, p.id, {
-                                width: Math.max(10, parseFloat(e.target.value) || 10),
-                              })
-                            }
-                            className="w-16 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-white text-right"
-                          />
-                          <span className="text-slate-500">×</span>
-                          <input
-                            type="number"
-                            min={1}
-                            value={p.qty}
-                            onChange={(e) =>
-                              updateProposedPart(mat.id, p.id, {
-                                qty: Math.max(1, parseInt(e.target.value, 10) || 1),
-                              })
-                            }
-                            className="w-12 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-amber-300 text-center"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => removeProposedPart(mat.id, p.id)}
-                            className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
-                            title="Remover peça"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </>
         )}
       </div>

@@ -4,7 +4,29 @@ import type {
   LabelTemplate,
   Material2D,
   Order2D,
+  PricingCatalog,
 } from '../types/models';
+
+export const DEFAULT_CATALOG: PricingCatalog = {
+  mdf: [
+    { id: 'mdf-branco-18', name: 'MDF Branco TX 18mm', thickness: 18, sheetLength: 2750, sheetWidth: 1850, pricePerSheet: 280 },
+    { id: 'mdf-madeirado-18', name: 'MDF Amadeirado 18mm', thickness: 18, sheetLength: 2750, sheetWidth: 1850, pricePerSheet: 340 },
+    { id: 'mdf-branco-15', name: 'MDF Branco TX 15mm', thickness: 15, sheetLength: 2750, sheetWidth: 1850, pricePerSheet: 240 },
+    { id: 'mdf-25', name: 'MDF 25mm', thickness: 25, sheetLength: 2750, sheetWidth: 1850, pricePerSheet: 420 },
+    { id: 'hdf-6', name: 'HDF Fundo Branco 6mm', thickness: 6, sheetLength: 2750, sheetWidth: 1850, pricePerSheet: 120 },
+    { id: 'hdf-3', name: 'HDF Fundo 3mm', thickness: 3, sheetLength: 2750, sheetWidth: 1850, pricePerSheet: 85 },
+  ],
+  edging: [
+    { id: 'edg-045', name: 'Fita PVC 0.45mm (Rolo 20m)', thickness: 0.45, rollLengthM: 20, pricePerRoll: 38, color: '#ef4444' },
+    { id: 'edg-20', name: 'Fita ABS 2.0mm (Rolo 20m)', thickness: 2.0, rollLengthM: 20, pricePerRoll: 75, color: '#2563eb' },
+  ],
+  hardware: [
+    { id: 'hw-dob-amort', category: 'dobradica', name: 'Dobradiça Reta c/ Amortecedor', unit: 'un', unitPrice: 12.5 },
+    { id: 'hw-corr-450', category: 'corredica', name: 'Corrediça Telescópica 450mm', unit: 'par', unitPrice: 38.0 },
+    { id: 'hw-pux-alca', category: 'puxador', name: 'Puxador Alça / Perfil Alumínio', unit: 'un', unitPrice: 24.0 },
+    { id: 'hw-sapata', category: 'sapata', name: 'Sapata Niveladora c/ Base', unit: 'un', unitPrice: 4.5 },
+  ],
+};
 
 export const PART_PALETTE = [
   '#3b82f6',
@@ -42,6 +64,8 @@ export const DEFAULT_EDGING_TYPES: EdgeType[] = [
     overHang: true,
     overHangValue: 20,
     overHangTwoEnds: true,
+    rollLengthM: 20,
+    pricePerRoll: 38,
   },
   {
     id: 2,
@@ -54,6 +78,8 @@ export const DEFAULT_EDGING_TYPES: EdgeType[] = [
     overHang: true,
     overHangValue: 25,
     overHangTwoEnds: true,
+    rollLengthM: 20,
+    pricePerRoll: 75,
   },
 ];
 
@@ -180,6 +206,8 @@ export function createEmptyOrder(): Order2D {
     },
     activeMaterialIndex: 0,
     materials: [mat],
+    catalog: structuredClone(DEFAULT_CATALOG),
+    hardwareUsage: [],
     linear1D: {
       name: 'Perfil / Barra 3000mm',
       blade: 3,
@@ -239,6 +267,9 @@ export function createSampleOrder(): Order2D {
   const ready = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
 
   const mdfBranco = createMaterial('mat-1', 'MDF Branco TX 18mm', 18, 2750, 1850);
+  mdfBranco.roomName = 'Cozinha';
+  mdfBranco.furnitureName = 'Armário Modular';
+  mdfBranco.pricePerSheet = 280;
   mdfBranco.parts = [
     {
       id: 1,
@@ -344,6 +375,9 @@ export function createSampleOrder(): Order2D {
   ];
 
   const hdfFundo = createMaterial('mat-2', 'HDF Branco 6mm (Fundo)', 6, 2750, 1850);
+  hdfFundo.roomName = 'Cozinha';
+  hdfFundo.furnitureName = 'Armário Modular';
+  hdfFundo.pricePerSheet = 120;
   hdfFundo.parts = [
     {
       id: 1,
@@ -389,6 +423,53 @@ export function createSampleOrder(): Order2D {
     },
     activeMaterialIndex: 0,
     materials: [mdfBranco, hdfFundo],
+    catalog: structuredClone(DEFAULT_CATALOG),
+    hardwareUsage: [
+      {
+        id: 'hw-demo-1',
+        catalogItemId: 'hw-dob-amort',
+        category: 'dobradica',
+        name: 'Dobradiça Reta c/ Amortecedor',
+        roomName: 'Cozinha',
+        furnitureName: 'Armário Modular',
+        qty: 8,
+        unit: 'un',
+        unitPrice: 12.5,
+      },
+      {
+        id: 'hw-demo-2',
+        catalogItemId: 'hw-corr-450',
+        category: 'corredica',
+        name: 'Corrediça Telescópica 450mm',
+        roomName: 'Cozinha',
+        furnitureName: 'Armário Modular',
+        qty: 3,
+        unit: 'par',
+        unitPrice: 38.0,
+      },
+      {
+        id: 'hw-demo-3',
+        catalogItemId: 'hw-pux-alca',
+        category: 'puxador',
+        name: 'Puxador Alça / Perfil Alumínio',
+        roomName: 'Cozinha',
+        furnitureName: 'Armário Modular',
+        qty: 7,
+        unit: 'un',
+        unitPrice: 24.0,
+      },
+      {
+        id: 'hw-demo-4',
+        catalogItemId: 'hw-sapata',
+        category: 'sapata',
+        name: 'Sapata Niveladora c/ Base',
+        roomName: 'Cozinha',
+        furnitureName: 'Armário Modular',
+        qty: 4,
+        unit: 'un',
+        unitPrice: 4.5,
+      },
+    ],
     linear1D: {
       name: 'Perfil Alumínio Puxador 3000mm',
       blade: 3,

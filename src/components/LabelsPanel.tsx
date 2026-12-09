@@ -63,16 +63,16 @@ export const LabelsPanel: React.FC<LabelsPanelProps> = ({
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
       {/* Left Config */}
-      <div className="xl:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
+      <div className="xl:col-span-5 bg-white border border-slate-200 rounded-xl p-4 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-            <Tag className="w-4 h-4 text-amber-400" />
+          <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+            <Tag className="w-4 h-4 text-amber-600" />
             Gerador de Etiquetas (compatível ipil_template.xml)
           </h2>
         </div>
 
         <div>
-          <label className="block text-[11px] text-slate-400 mb-1">Modelo de Etiqueta</label>
+          <label className="block text-[11px] text-slate-500 mb-1">Modelo de Etiqueta</label>
           <select
             value=""
             onChange={(e) => {
@@ -88,7 +88,7 @@ export const LabelsPanel: React.FC<LabelsPanelProps> = ({
                 });
               }
             }}
-            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-white"
+            className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-xs text-slate-900"
           >
             <option value="">Selecionar formato pronto...</option>
             {LABEL_PRESETS.map((p, i) => (
@@ -101,29 +101,29 @@ export const LabelsPanel: React.FC<LabelsPanelProps> = ({
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Largura (mm)</label>
+            <label className="block text-[11px] text-slate-500 mb-1">Largura (mm)</label>
             <input
               type="number"
               value={tpl.widthMm}
               onChange={(e) =>
                 onUpdateTemplate({ ...tpl, widthMm: Math.max(30, parseFloat(e.target.value) || 100) })
               }
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono text-slate-900"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Altura (mm)</label>
+            <label className="block text-[11px] text-slate-500 mb-1">Altura (mm)</label>
             <input
               type="number"
               value={tpl.heightMm}
               onChange={(e) =>
                 onUpdateTemplate({ ...tpl, heightMm: Math.max(20, parseFloat(e.target.value) || 50) })
               }
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono text-slate-900"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Colunas/Pág</label>
+            <label className="block text-[11px] text-slate-500 mb-1">Colunas/Pág</label>
             <input
               type="number"
               min={1}
@@ -132,11 +132,11 @@ export const LabelsPanel: React.FC<LabelsPanelProps> = ({
               onChange={(e) =>
                 onUpdateTemplate({ ...tpl, columns: Math.max(1, parseInt(e.target.value, 10) || 2) })
               }
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono text-slate-900"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Linhas/Pág</label>
+            <label className="block text-[11px] text-slate-500 mb-1">Linhas/Pág</label>
             <input
               type="number"
               min={1}
@@ -145,18 +145,18 @@ export const LabelsPanel: React.FC<LabelsPanelProps> = ({
               onChange={(e) =>
                 onUpdateTemplate({ ...tpl, rows: Math.max(1, parseInt(e.target.value, 10) || 5) })
               }
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono text-slate-900"
             />
           </div>
         </div>
 
-        <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs text-slate-300 space-y-1">
+        <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-700 space-y-1">
           <div>
-            Total de etiquetas a gerar: <strong className="text-amber-400">{totalLabels}</strong>
+            Total de etiquetas a gerar: <strong className="text-amber-600">{totalLabels}</strong>
           </div>
           <div>
             Páginas estimadas ({order.pdfSettings.pageFormat}):{' '}
-            <strong className="text-white">
+            <strong className="text-slate-900">
               {Math.max(1, Math.ceil(totalLabels / Math.max(1, tpl.columns * tpl.rows)))}
             </strong>
           </div>
@@ -170,7 +170,7 @@ export const LabelsPanel: React.FC<LabelsPanelProps> = ({
           type="button"
           disabled={totalLabels === 0}
           onClick={() => generateLabelsPdf(order, material)}
-          className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+          className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
         >
           <Printer className="w-4 h-4" />
           Gerar PDF de Etiquetas ({totalLabels})
@@ -178,14 +178,14 @@ export const LabelsPanel: React.FC<LabelsPanelProps> = ({
       </div>
 
       {/* Right: Live Label Preview */}
-      <div className="xl:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+      <div className="xl:col-span-7 bg-white border border-slate-200 rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-white">Pré-visualização em Tempo Real</h3>
+          <h3 className="text-sm font-semibold text-slate-900">Pré-visualização em Tempo Real</h3>
           {material.parts.length > 0 && (
             <select
               value={previewPartIdx}
               onChange={(e) => setPreviewPartIdx(Number(e.target.value))}
-              className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+              className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900"
             >
               {material.parts.map((p, i) => (
                 <option key={p.id} value={i}>
@@ -196,7 +196,7 @@ export const LabelsPanel: React.FC<LabelsPanelProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-center bg-slate-950 rounded-xl p-8 cad-grid border border-slate-800">
+        <div className="flex items-center justify-center bg-slate-50 rounded-xl p-8 cad-grid border border-slate-200">
           {previewPart ? (
             <svg
               viewBox={`0 0 ${tpl.widthMm} ${tpl.heightMm}`}

@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import * as XLSX from 'xlsx';
-import { createSampleOrder } from '../data/defaults';
+import { DEFAULT_CATALOG, createMaterial, createSampleOrder } from '../data/defaults';
+import { computeMaterialCost, computeProjectBudget } from './pricing';
+import { sanitizeAnalysis } from '../services/aiVision';
+import type { MaterialCutResult } from '../types/models';
 import {
   optimizeMaterial2D,
   checkPartCollision,
@@ -269,5 +272,180 @@ describe('AnandaCut PRO — Full Functional Verification Suite', () => {
     expect(formatDim(parseDimensionToMm('3/16', 'IN_FRAC'), 'IN_FRAC')).toBe('3/16');
     expect(formatDim(2750, 'CM')).toBe('275');
     expect(formatDim(25.4, 'IN_DEC')).toBe('1');
+  });
+
+  it('bills 2nd MDF sheet proportionally (50% used = half price) and edgebanding by FULL integer rolls (26m / 20m = 2 full rolls)', () => {
+    const mat = createMaterial('mat-pricing', 'MDF Branco 18mm', 18, 2750, 1850);
+    mat.roomName = 'Cozinha';
+    mat.furnitureName = 'Balcão Pia';
+    mat.pricePerSheet = 300;
+    mat.edgingTypes[0] = {
+      ...mat.edgingTypes[0],
+      rollLengthM: 20,
+      pricePerRoll: 40,
+    };
+
+    // Synthetic cut result: Sheet 1 at 92% used (full), Sheet 2 at 50% used (half), Edging = 26.0 meters
+    const fakeResult: MaterialCutResult = {
+      materialId: mat.id,
+      computedAt: Date.now(),
+      sheets: [
+        {
+          id: 's1',
+          index: 1,
+          type: 'SHEET',
+          length: 2750,
+          width: 1850,
+          margins: mat.margins,
+          algorithmUsed: 'OPTIMAL',
+          parts: [],
+          cuts: [],
+          offcuts: [],
+          usedAreaSqM: 4.68,
+          totalAreaSqM: 5.0875,
+          usableOffcutAreaSqM: 0,
+          wasteAreaSqM: 0.4,
+          utilizationPct: 92,
+          totalCutLengthM: 20,
+          groupKey: 's1',
+        },
+        {
+          id: 's2',
+          index: 2,
+          type: 'SHEET',
+          length: 2750,
+          width: 1850,
+          margins: mat.margins,
+          algorithmUsed: 'OPTIMAL',
+          parts: [],
+          cuts: [],
+          offcuts: [],
+          usedAreaSqM: 2.54375,
+          totalAreaSqM: 5.0875,
+          usableOffcutAreaSqM: 0,
+          wasteAreaSqM: 2.54375,
+          utilizationPct: 50,
+          totalCutLengthM: 12,
+          groupKey: 's2',
+        },
+      ],
+      stats: {
+        sheetsCount: 2,
+        usedRemnantsCount: 0,
+        totalPartsRequested: 10,
+        totalPartsPlaced: 10,
+        unplacedParts: [],
+        sheetsAreaSqM: 10.175,
+        usedRemnantsAreaSqM: 0,
+        totalStockAreaSqM: 10.175,
+        partsAreaSqM: 7.22,
+        partsCutAreaSqM: 7.22,
+        usableOffcutsAreaSqM: 0,
+        usableOffcutsCount: 0,
+        wasteAreaSqM: 2.95,
+        wastePct: 29,
+        utilizationPct: 71,
+        totalCutsCount: 15,
+        totalCutsLengthM: 32,
+        edgingSummary: [
+          {
+            edgeTypeId: 1,
+            name: 'PVC 0.45mm',
+            thickness: 0.45,
+            color: '#ef4444',
+            count: 20,
+            netLengthM: 25.0,
+            withOverhangLengthM: 26.0, // 26 meters -> must require 2 full rolls of 20m!
+          },
+        ],
+        groovingSummary: [],
+        estimatedWeightKg: 130,
+      },
+    };
+
+    const cost = computeMaterialCost(mat, fakeResult, DEFAULT_CATALOG);
+    // Sheet 1 = 100% (R$ 300) + Sheet 2 = 50% (R$ 150) => R$ 450
+    expect(cost.sheetsCount).toBe(2);
+    expect(cost.billableSheetsEquivalent).toBeCloseTo(1.5, 4);
+    expect(cost.mdfCost).toBeCloseTo(450, 2);
+
+    // Edging: 26m / 20m = 2 FULL rolls * R$ 40 = R$ 80 (integral!)
+    expect(cost.totalMetersEdging).toBeCloseTo(26.0, 2);
+    expect(cost.totalRollsEdging).toBe(2);
+    expect(cost.edgingCost).toBeCloseTo(80, 2);
+
+    // Project budget aggregation with hardware
+    const budget = computeProjectBudget(
+      [mat],
+      { [mat.id]: fakeResult },
+      DEFAULT_CATALOG,
+      [
+        {
+          id: 'h1',
+          category: 'dobradica',
+          name: 'Dobradiça',
+          roomName: 'Cozinha',
+          furnitureName: 'Balcão Pia',
+          qty: 6,
+          unit: 'un',
+          unitPrice: 10,
+        },
+      ]
+    );
+    expect(budget.rooms.length).toBe(1);
+    expect(budget.rooms[0].roomName).toBe('Cozinha');
+    expect(budget.rooms[0].furnitures[0].furnitureName).toBe('Balcão Pia');
+    expect(budget.hardwareCost).toBeCloseTo(60, 2);
+    expect(budget.grandTotal).toBeCloseTo(450 + 80 + 60, 2);
+  });
+
+  it('parses multi-room AI PDF/image JSON cleanly into separated rooms, furnitures, and hardware', () => {
+    const parsed = sanitizeAnalysis({
+      projectTitle: 'Apartamento Modelo',
+      summary: 'Cozinha e Quarto separados',
+      confidence: 'high',
+      assumptions: ['MDF 18mm'],
+      rooms: [
+        {
+          name: 'Cozinha',
+          furnitures: [
+            {
+              name: 'Armário Aéreo',
+              overallDimensions: { widthMm: 1600, heightMm: 700, depthMm: 350 },
+              materials: [
+                {
+                  name: 'MDF Branco 18mm',
+                  thickness: 18,
+                  parts: [{ name: 'Lateral', length: 700, width: 350, qty: 2 }],
+                },
+              ],
+              hardware: [{ category: 'dobradica', name: 'Dobradiça', qty: 8, unit: 'un' }],
+            },
+          ],
+        },
+        {
+          name: 'Quarto Casal',
+          furnitures: [
+            {
+              name: 'Guarda-Roupa',
+              overallDimensions: { widthMm: 2200, heightMm: 2400, depthMm: 600 },
+              materials: [
+                {
+                  name: 'MDF Freijó 18mm',
+                  thickness: 18,
+                  parts: [{ name: 'Lateral', length: 2400, width: 600, qty: 2 }],
+                },
+              ],
+              hardware: [{ category: 'puxador', name: 'Puxador Perfil', qty: 4, unit: 'un' }],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(parsed.rooms.length).toBe(2);
+    expect(parsed.rooms[0].name).toBe('Cozinha');
+    expect(parsed.rooms[1].name).toBe('Quarto Casal');
+    expect(parsed.rooms[0].furnitures[0].hardware[0].qty).toBe(8);
   });
 });

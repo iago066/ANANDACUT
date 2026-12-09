@@ -1,11 +1,11 @@
 {
   "name": "AnandaCut PRO",
   "short_name": "AnandaCut PRO",
-  "description": "Otimizador de Plano de Corte 2D & Corte Linear 1D",
+  "description": "Otimizador de Plano de Corte 2D, 1D e Orçamento por Ambiente",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#020617",
-  "theme_color": "#0f172a",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "orientation": "any",
   "icons": [
     {

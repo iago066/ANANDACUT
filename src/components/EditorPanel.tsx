@@ -157,7 +157,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
 
   if (!result || !activeSheet) {
     return (
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-12 text-center text-slate-400">
+      <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-slate-500">
         Otimize o plano de corte primeiro para abrir o Editor Interativo de Chapas.
       </div>
     );
@@ -166,9 +166,9 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
   return (
     <div className="space-y-3">
       {/* Editor Toolbar */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-amber-400 flex items-center gap-1.5">
+          <span className="text-xs font-semibold text-amber-600 flex items-center gap-1.5">
             <Move className="w-4 h-4" /> Editor Manual
           </span>
 
@@ -178,7 +178,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
               setSheetIdx(Number(e.target.value));
               setSelectedUid(null);
             }}
-            className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+            className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900"
           >
             {result.sheets.map((s, idx) => (
               <option key={s.id} value={idx}>
@@ -192,18 +192,18 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
             type="button"
             disabled={!selectedPart}
             onClick={handleRotateSelected}
-            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs text-white inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-xs text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <RotateCw className="w-3.5 h-3.5 text-amber-400" /> Girar 90° (R)
+            <RotateCw className="w-3.5 h-3.5 text-amber-600" /> Girar 90° (R)
           </button>
 
           {selectedPart && result.sheets.length > 1 && (
             <div className="flex items-center gap-1.5">
-              <ArrowRightLeft className="w-3.5 h-3.5 text-slate-400" />
+              <ArrowRightLeft className="w-3.5 h-3.5 text-slate-500" />
               <select
                 value=""
                 onChange={(e) => handleTransferToSheet(Number(e.target.value))}
-                className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200"
+                className="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs text-slate-800"
               >
                 <option value="">Mover peça para outra chapa...</option>
                 {result.sheets.map(
@@ -220,11 +220,11 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
-          {feedback && <span className="text-xs text-amber-300">{feedback}</span>}
+          {feedback && <span className="text-xs text-amber-700">{feedback}</span>}
           <button
             type="button"
             onClick={onResetOptimize}
-            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Restaurar Otimização
           </button>

@@ -159,49 +159,48 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
   };
 
   const getPartFillOpacity = (p: PlacedPart) => {
-    if (mode === 'cutting' && p.cutDone) return 0.72;
-    if (colorMode === 'WHITE' || colorMode === 'GRAYSCALE') return 0.96;
-    return 0.28;
+    if (mode === 'cutting' && p.cutDone) return 0.78;
+    if (colorMode === 'WHITE' || colorMode === 'GRAYSCALE') return 0.98;
+    return 0.22;
   };
 
-  const textColor =
-    colorMode === 'WHITE' || colorMode === 'GRAYSCALE' ? '#0f172a' : '#f8fafc';
+  const textColor = '#0f172a';
 
   const baseFontSize = Math.max(24, Math.min(48, Math.min(sheet.length, sheet.width) * 0.025));
 
   return (
-    <div className="relative flex flex-col w-full h-full bg-slate-950 rounded-xl border border-slate-800 overflow-hidden cad-grid">
+    <div className="relative flex flex-col w-full h-full bg-white rounded-xl border border-slate-200 overflow-hidden cad-grid shadow-xs">
       {/* Floating toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-900/90 border-b border-slate-800 text-xs">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-slate-300">
-          <span className="font-semibold text-amber-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white/95 border-b border-slate-200 text-xs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-slate-700">
+          <span className="font-bold text-amber-700">
             {sheet.type === 'REMNANT' ? `Retalho #${sheet.index}` : `Chapa #${sheet.index}`}
           </span>
           <span>
             {formatDim(sheet.length, unit)} × {formatDim(sheet.width, unit, true)}
           </span>
-          <span className="text-emerald-400 font-medium">
+          <span className="text-emerald-700 font-semibold">
             {sheet.utilizationPct.toFixed(1)}%
           </span>
-          <span className="hidden sm:inline text-slate-400">{sheet.parts.length} peças</span>
+          <span className="hidden sm:inline text-slate-500">{sheet.parts.length} peças</span>
         </div>
 
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.15) * 100) / 100))}
-            className="p-2 sm:p-1.5 rounded hover:bg-slate-800 text-slate-300"
+            className="p-2 sm:p-1.5 rounded hover:bg-slate-100 text-slate-700"
             title="Diminuir Zoom"
           >
             <ZoomOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
           </button>
-          <span className="w-10 text-center text-slate-300 font-mono text-[11px]">
+          <span className="w-10 text-center text-slate-700 font-mono text-[11px]">
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(2.8, Math.round((z + 0.15) * 100) / 100))}
-            className="p-2 sm:p-1.5 rounded hover:bg-slate-800 text-slate-300"
+            className="p-2 sm:p-1.5 rounded hover:bg-slate-100 text-slate-700"
             title="Aumentar Zoom"
           >
             <ZoomIn className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
@@ -209,7 +208,7 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
           <button
             type="button"
             onClick={() => setZoom(1)}
-            className="p-2 sm:p-1.5 rounded hover:bg-slate-800 text-slate-300"
+            className="p-2 sm:p-1.5 rounded hover:bg-slate-100 text-slate-700"
             title="Ajustar à tela"
           >
             <Maximize2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
@@ -260,8 +259,8 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
               y={0}
               width={sheet.length}
               height={sheet.width}
-              fill={colorMode === 'WHITE' ? '#f8fafc' : '#0f172a'}
-              stroke="#94a3b8"
+              fill={colorMode === 'WHITE' ? '#ffffff' : '#f1f5f9'}
+              stroke="#475569"
               strokeWidth={Math.max(4, sheet.length * 0.0022)}
             />
 
@@ -285,9 +284,9 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
               x={sheet.length / 2}
               y={-pad * 0.35}
               textAnchor="middle"
-              fill="#cbd5e1"
+              fill="#334155"
               fontSize={baseFontSize * 1.05}
-              fontWeight={600}
+              fontWeight={700}
             >
               {formatDim(sheet.length, unit, true)}
             </text>
@@ -295,9 +294,9 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
               x={-pad * 0.38}
               y={sheet.width / 2}
               textAnchor="middle"
-              fill="#cbd5e1"
+              fill="#334155"
               fontSize={baseFontSize * 1.05}
-              fontWeight={600}
+              fontWeight={700}
               transform={`rotate(-90, ${-pad * 0.38}, ${sheet.width / 2})`}
             >
               {formatDim(sheet.width, unit, true)}
@@ -572,16 +571,16 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
       </div>
 
       {/* Status Bar / Hover Inspector */}
-      <div className="px-3 py-1.5 bg-slate-900/95 border-t border-slate-800 text-xs flex items-center justify-between min-h-[30px]">
+      <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-200 text-xs flex items-center justify-between min-h-[30px]">
         {dragState ? (
-          <span className={dragState.valid ? 'text-emerald-400' : 'text-rose-400 font-medium'}>
+          <span className={dragState.valid ? 'text-emerald-700 font-medium' : 'text-rose-600 font-semibold'}>
             {dragState.valid
               ? `Posição: X=${formatDim(dragState.curX, unit)}, Y=${formatDim(dragState.curY, unit)} (Solte para aplicar)`
               : `⚠ ${dragState.reason}`}
           </span>
         ) : hoveredPart ? (
-          <div className="flex items-center gap-3 text-slate-300 flex-wrap">
-            <span className="font-semibold text-white">
+          <div className="flex items-center gap-3 text-slate-700 flex-wrap">
+            <span className="font-bold text-slate-900">
               #{hoveredPart.partId} {hoveredPart.name}
             </span>
             <span>
@@ -592,7 +591,7 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
               Pos: ({formatDim(hoveredPart.x, unit)}, {formatDim(hoveredPart.y, unit)})
             </span>
             {hoveredPart.cutDone && (
-              <span className="inline-flex items-center gap-1 text-emerald-400 font-medium">
+              <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
                 <Check className="w-3 h-3" /> Cortada
               </span>
             )}
